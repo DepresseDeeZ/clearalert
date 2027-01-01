@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
 import { CheckInStatus, HouseholdMember, Language, MemberRole } from '../lib/types';
 import { UI_COPY } from '../lib/i18n';
 import { SpotlightCard } from './ui/AceternityPrimitives';
@@ -8,6 +8,11 @@ interface FamilyViewProps {
   members: HouseholdMember[];
   cityName: string;
   language: Language;
+  familyCode: string;
+  syncStatus?: string;
+  syncing?: boolean;
+  onJoinCode: (code: string) => void;
+  onSyncNow: () => void;
   onSetStatus: (id: string, status: CheckInStatus) => void;
   onAddMember: (name: string, role: MemberRole, age: number, note: string) => void;
   onRemoveMember: (id: string) => void;
@@ -17,6 +22,11 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
   members,
   cityName,
   language,
+  familyCode,
+  syncStatus = 'Local only',
+  syncing = false,
+  onJoinCode,
+  onSyncNow,
   onSetStatus,
   onAddMember,
   onRemoveMember,
@@ -27,6 +37,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
   const [age, setAge] = useState('30');
   const [note, setNote] = useState('');
   const [copied, setCopied] = useState(false);
+  const [joinInput, setJoinInput] = useState(familyCode);
 
   const safeCount = members.filter((m) => m.status === 'safe').length;
   const helpCount = members.filter((m) => m.status === 'need_help').length;
@@ -41,7 +52,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
 
   const handleCopySummary = () => {
     const lines = [
-      `ClearAlert Family Check-In: ${cityName} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+      `ClearAlert Family Check-In (${familyCode}): ${cityName} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
       ...members.map(
         (m) =>
           `- ${m.name} (${m.role}): ${
@@ -62,17 +73,61 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
           <p className="mt-1 font-mono-data text-[13px] text-zinc-400">
             {safeCount}/{members.length} safe
             {helpCount > 0 ? ` · ${helpCount} need help` : ''}
+            {` · Room ${familyCode}`}
           </p>
         </div>
 
-        <button
-          onClick={handleCopySummary}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.10] bg-[#111113] px-3.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-white/[0.22] hover:text-white cursor-pointer"
-        >
-          <Copy className="h-3.5 w-3.5" />
-          {copied ? 'Copied' : 'Copy status summary'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={onSyncNow}
+            disabled={syncing}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.10] bg-[#111113] px-3.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-white/[0.22] hover:text-white cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            Sync room
+          </button>
+          <button
+            onClick={handleCopySummary}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.10] bg-[#111113] px-3.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-white/[0.22] hover:text-white cursor-pointer"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            {copied ? 'Copied' : 'Copy status summary'}
+          </button>
+        </div>
       </div>
+
+      {/* Shared Family Room Sync Bar */}
+      <SpotlightCard className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-[13px]">
+          <Users className="h-4 w-4 text-[#2DD4BF]" />
+          <span className="font-medium text-[#FAFAFA]">Room sync:</span>
+          <span className="font-mono-data text-[12px] text-[#A1A1AA]">{syncStatus}</span>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cleaned = joinInput.trim().toUpperCase();
+            if (cleaned.length >= 4) onJoinCode(cleaned);
+          }}
+          className="flex items-center gap-2"
+        >
+          <input
+            type="text"
+            value={joinInput}
+            onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
+            placeholder="CA-4829"
+            maxLength={12}
+            aria-label="Family room code"
+            className="h-9 w-32 rounded-lg border border-white/[0.10] bg-[#09090B] px-3 font-mono-data text-[12.5px] text-[#FAFAFA]"
+          />
+          <button
+            type="submit"
+            className="h-9 rounded-lg border border-white/[0.12] bg-[#161618] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.24] cursor-pointer"
+          >
+            Join code
+          </button>
+        </form>
+      </SpotlightCard>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <SpotlightCard className="p-5 lg:col-span-8">
@@ -91,9 +146,9 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
                     <span
                       className={`text-[11.5px] font-medium ${
                         m.status === 'safe'
-                          ? 'text-emerald-400'
+                          ? 'text-[#2DD4BF]'
                           : m.status === 'need_help'
-                          ? 'text-red-400'
+                          ? 'text-[#EF4444]'
                           : 'text-zinc-500'
                       }`}
                     >
@@ -106,9 +161,9 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     onClick={() => onSetStatus(m.id, 'safe')}
-                    className={`h-8 rounded-lg px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[36px] rounded-lg px-3 text-[12px] font-medium transition-colors cursor-pointer ${
                       m.status === 'safe'
-                        ? 'bg-emerald-500 text-zinc-950'
+                        ? 'bg-[#2DD4BF] text-zinc-950'
                         : 'border border-white/[0.10] bg-zinc-900 text-zinc-300 hover:border-white/[0.22]'
                     }`}
                   >
@@ -116,9 +171,9 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
                   </button>
                   <button
                     onClick={() => onSetStatus(m.id, 'need_help')}
-                    className={`h-8 rounded-lg px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[36px] rounded-lg px-3 text-[12px] font-medium transition-colors cursor-pointer ${
                       m.status === 'need_help'
-                        ? 'bg-red-600 text-white'
+                        ? 'bg-[#EF4444] text-white'
                         : 'border border-white/[0.10] bg-zinc-900 text-zinc-300 hover:border-white/[0.22]'
                     }`}
                   >
@@ -128,7 +183,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
                     <button
                       onClick={() => onRemoveMember(m.id)}
                       aria-label={`Remove ${m.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-red-400 cursor-pointer"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-red-400 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

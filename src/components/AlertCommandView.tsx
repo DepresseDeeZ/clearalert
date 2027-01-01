@@ -644,6 +644,27 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                 {plan.plainSummary}
               </p>
 
+              {(plan.whatIsHappening || plan.whoMayBeAffected) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-white/[0.08] bg-[#161618]/80 p-3.5 text-[12.5px]">
+                  {plan.whatIsHappening && (
+                    <div>
+                      <div className="font-mono-data text-[10.5px] uppercase tracking-[0.05em] text-[#71717A]">
+                        What is happening
+                      </div>
+                      <div className="mt-0.5 text-[#E4E4E7]">{plan.whatIsHappening}</div>
+                    </div>
+                  )}
+                  {plan.whoMayBeAffected && (
+                    <div>
+                      <div className="font-mono-data text-[10.5px] uppercase tracking-[0.05em] text-[#71717A]">
+                        Who may be affected
+                      </div>
+                      <div className="mt-0.5 text-[#E4E4E7]">{plan.whoMayBeAffected}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Household Personalization Summary */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {householdChips.map((chip) => (

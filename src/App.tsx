@@ -3,9 +3,11 @@ import {
   Activity,
   Bell,
   BookOpen,
+  HelpCircle,
   MapPin,
   Package,
   Settings2,
+  User,
   Users,
   Wifi,
   WifiOff,
@@ -40,6 +42,8 @@ import { MonitorView } from './components/MonitorView';
 import { FamilyView } from './components/FamilyView';
 import { GuidesView } from './components/GuidesView';
 import { ProfileDialog } from './components/ProfileDialog';
+import { AuthDialog, AuthUser } from './components/AuthDialog';
+import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { LandingPage } from './components/LandingPage';
 import { MovingTabs } from './components/ui/AceternityPrimitives';
 
@@ -75,6 +79,20 @@ export function App() {
   const [feedMode, setFeedMode] = useState<'live' | 'simulation'>('simulation');
   const [scenario, setScenario] = useState<HazardScenarioId>('flood');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('clearalert_auth_token');
+    } catch {
+      return null;
+    }
+  });
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [accountSyncStatus, setAccountSyncStatus] = useState<string>('Synced locally');
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [familyCode, setFamilyCode] = useState<string>('CA-4829');
+  const [familySyncStatus, setFamilySyncStatus] = useState<string>('Ready to sync');
+  const [familySyncing, setFamilySyncing] = useState(false);
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -135,6 +153,108 @@ export function App() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  // Verify saved auth token & load synced profile/supplies on mount
+  useEffect(() => {
+    if (!authToken) return;
+    fetch(apiUrl('/api/auth/me'), {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user) {
+          setAuthUser(d.user);
+          if (d.user.familyCode) setFamilyCode(d.user.familyCode);
+          if (d.user.profile) setProfile(d.user.profile);
+          if (Array.isArray(d.user.supplies)) setSupplies(d.user.supplies);
+          if (d.user.language === 'en' || d.user.language === 'hi' || d.user.language === 'de') {
+            setLanguage(d.user.language);
+          }
+          setAccountSyncStatus('Synced with account');
+        } else {
+          localStorage.removeItem('clearalert_auth_token');
+          setAuthToken(null);
+        }
+      })
+      .catch(() => setAccountSyncStatus('Offline · using local copy'));
+  }, [authToken]);
+
+  // Auto-sync authenticated account changes
+  useEffect(() => {
+    if (!authToken || !authUser) return;
+    const t = window.setTimeout(() => {
+      fetch(apiUrl('/api/account/sync'), {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ profile, supplies, language }),
+      })
+        .then((r) => {
+          if (r.ok) setAccountSyncStatus(`Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+        })
+        .catch(() => setAccountSyncStatus('Sync pending (offline)'));
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [profile, supplies, language, authToken, authUser]);
+
+  const syncFamilyRoom = useCallback(async (codeToUse: string, membersToPush?: typeof profile.members) => {
+    setFamilySyncing(true);
+    try {
+      if (membersToPush) {
+        const resp = await fetch(apiUrl(`/api/family/${encodeURIComponent(codeToUse)}/checkin`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ members: membersToPush }),
+        });
+        if (resp.ok) {
+          setFamilySyncStatus(`Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+          return;
+        }
+      } else {
+        const resp = await fetch(apiUrl(`/api/family/${encodeURIComponent(codeToUse)}`));
+        if (resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data.members) && data.members.length > 0) {
+            setProfile((p) => ({ ...p, members: data.members }));
+          }
+          setFamilySyncStatus(
+            data.updatedAt
+              ? `Room updated ${new Date(data.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+              : 'Connected (empty room — tap Safe/Need help to publish)'
+          );
+          return;
+        }
+      }
+      setFamilySyncStatus('Could not reach sync server (saved locally)');
+    } catch {
+      setFamilySyncStatus('Offline · changes saved on this device');
+    } finally {
+      setFamilySyncing(false);
+    }
+  }, []);
+
+  // Show first-time tutorial once when entering Command Center
+  useEffect(() => {
+    if (showLanding) return;
+    try {
+      if (!localStorage.getItem('clearalert_tutorial_seen_v1')) {
+        setTutorialOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [showLanding]);
+
+  const handleCloseTutorial = () => {
+    setTutorialOpen(false);
+    try {
+      localStorage.setItem('clearalert_tutorial_seen_v1', '1');
+    } catch {
+      // ignore
+    }
+  };
 
   // Persist user profile, language, supply sheet, latest alert, and plan offline
   useEffect(() => {
@@ -415,12 +535,13 @@ export function App() {
   };
 
   const handleSetMemberStatus = (id: string, status: CheckInStatus) => {
-    setProfile((p) => ({
-      ...p,
-      members: p.members.map((m) =>
+    setProfile((p) => {
+      const nextMembers = p.members.map((m) =>
         m.id === id ? { ...m, status, updatedAt: new Date().toISOString() } : m
-      ),
-    }));
+      );
+      syncFamilyRoom(familyCode, nextMembers);
+      return { ...p, members: nextMembers };
+    });
   };
 
   const handleAddMember = (name: string, role: MemberRole, age: number, note: string) => {
@@ -535,6 +656,23 @@ export function App() {
             </div>
 
             <button
+              onClick={() => setTutorialOpen(true)}
+              aria-label="Open quick tour"
+              className="hidden sm:inline-flex h-8.5 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer transition-colors"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              Tour
+            </button>
+
+            <button
+              onClick={() => setAuthOpen(true)}
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
+            >
+              <User className="h-3.5 w-3.5 text-[#A1A1AA]" />
+              <span className="hidden md:inline">{authUser ? authUser.displayName : 'Sign in'}</span>
+            </button>
+
+            <button
               onClick={() => setProfileOpen(true)}
               className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
             >
@@ -645,6 +783,14 @@ export function App() {
             members={profile.members}
             cityName={city.name}
             language={language}
+            familyCode={familyCode}
+            syncStatus={familySyncStatus}
+            syncing={familySyncing}
+            onJoinCode={(nextCode) => {
+              setFamilyCode(nextCode);
+              syncFamilyRoom(nextCode);
+            }}
+            onSyncNow={() => syncFamilyRoom(familyCode, profile.members)}
             onSetStatus={handleSetMemberStatus}
             onAddMember={handleAddMember}
             onRemoveMember={handleRemoveMember}
@@ -669,6 +815,28 @@ export function App() {
         cities={CITY_PRESETS}
         onSave={handleSaveProfile}
       />
+
+      <AuthDialog
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        user={authUser}
+        syncStatus={accountSyncStatus}
+        onAuthSuccess={(token, user) => {
+          localStorage.setItem('clearalert_auth_token', token);
+          setAuthToken(token);
+          setAuthUser(user);
+          if (user.familyCode) setFamilyCode(user.familyCode);
+          setAccountSyncStatus('Signed in & syncing');
+        }}
+        onSignOut={() => {
+          localStorage.removeItem('clearalert_auth_token');
+          setAuthToken(null);
+          setAuthUser(null);
+          setAccountSyncStatus('Signed out (local mode)');
+        }}
+      />
+
+      <OnboardingTutorial open={tutorialOpen} onClose={handleCloseTutorial} />
     </div>
   );
 }

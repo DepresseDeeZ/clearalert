@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Droplets,
   ExternalLink,
+  HelpCircle,
   Newspaper,
   RefreshCw,
   Wind,
@@ -56,6 +59,7 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
 }) => {
   const [news, setNews] = useState<NewsArticle[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
+  const [showMetricGuide, setShowMetricGuide] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -326,6 +330,24 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
               </div>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setShowMetricGuide((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#818CF8] hover:text-[#A5B4FC] cursor-pointer"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            What these metrics mean
+            {showMetricGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+          {showMetricGuide && (
+            <dl className="space-y-2 rounded-xl border border-white/[0.08] bg-[#09090B] p-3.5 text-[12px] leading-relaxed text-[#A1A1AA]">
+              <div><dt className="font-semibold text-[#FAFAFA]">Exposure Index (0–100)</dt><dd>Low (&lt;35), Moderate (35–64), Elevated (65+). Weighted sum of current public thresholds only — not a forecast or official warning.</dd></div>
+              <div><dt className="font-semibold text-[#FAFAFA]">Rain / Flood (+0 to +35)</dt><dd>Combines 5-day decaying Antecedent Precipitation Index (API) and GloFAS river discharge ratio above the seasonal mean.</dd></div>
+              <div><dt className="font-semibold text-[#FAFAFA]">River Ratio (m³/s)</dt><dd>Current modeled discharge divided by the long-term mean. Values near 1.0x are typical; sustained values above 1.5x indicate fuller rivers.</dd></div>
+              <div><dt className="font-semibold text-[#FAFAFA]">Heat &amp; Wind</dt><dd>Derived from NOAA Rothfusz heat index (above 27°C) and Open-Meteo 10 m wind gusts (above 30 km/h).</dd></div>
+              <div><dt className="font-semibold text-[#FAFAFA]">Seismic (M2.5+, 600 km)</dt><dd>Recent earthquakes reported by USGS within 600 km over the last 24 hours.</dd></div>
+            </dl>
+          )}
         </SpotlightCard>
 
         <SpotlightCard className="p-5 lg:col-span-6 space-y-3">
