@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { X, MapPin, Globe } from 'lucide-react';
-import { CityPreset, HouseholdProfile, Language } from '../lib/types';
+import { Globe, MapPin, UserCheck, X } from 'lucide-react';
+import { CityPreset, HouseholdProfile, Language, MobilityLevel } from '../lib/types';
 import { LANGUAGE_OPTIONS } from '../lib/i18n';
 
 interface ProfileDialogProps {
@@ -11,6 +11,12 @@ interface ProfileDialogProps {
   cities: CityPreset[];
   onSave: (updates: Partial<HouseholdProfile>, newLang: Language) => void;
 }
+
+const MOBILITY_OPTIONS: { value: MobilityLevel; label: string; note: string }[] = [
+  { value: 'independent', label: 'Independent', note: 'Can use stairs quickly' },
+  { value: 'limited', label: 'Limited', note: 'Walker, cane, or slow stairs' },
+  { value: 'wheelchair', label: 'Wheelchair', note: 'Requires step-free route' },
+];
 
 export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   open,
@@ -24,6 +30,11 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   const [cityId, setCityId] = React.useState(profile.cityId);
   const [age, setAge] = React.useState(String(profile.age));
   const [hasPets, setHasPets] = React.useState(profile.hasPets);
+  const [livingAlone, setLivingAlone] = React.useState(Boolean(profile.livingAlone));
+  const [mobilityLevel, setMobilityLevel] = React.useState<MobilityLevel>(
+    profile.mobilityLevel || 'independent'
+  );
+  const [medicalConditions, setMedicalConditions] = React.useState(profile.medicalConditions || '');
   const [mobilityNotes, setMobilityNotes] = React.useState(profile.mobilityNotes);
   const [lang, setLang] = React.useState<Language>(language);
 
@@ -31,6 +42,9 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
     setCityId(profile.cityId);
     setAge(String(profile.age));
     setHasPets(profile.hasPets);
+    setLivingAlone(Boolean(profile.livingAlone));
+    setMobilityLevel(profile.mobilityLevel || 'independent');
+    setMedicalConditions(profile.medicalConditions || '');
     setMobilityNotes(profile.mobilityNotes);
     setLang(language);
   }, [profile, language, open]);
@@ -58,7 +72,10 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
         city: `${chosenCity.name}, ${chosenCity.country}`,
         age: Number(age) || 26,
         hasPets,
-        mobilityNotes,
+        livingAlone,
+        mobilityLevel,
+        medicalConditions: medicalConditions.trim(),
+        mobilityNotes: mobilityNotes.trim(),
       },
       lang
     );
@@ -76,32 +93,33 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       onClick={handleBackdropClick}
       aria-labelledby="profile-dialog-title"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-5">
+      <form onSubmit={handleSubmit} className="max-h-[90vh] overflow-y-auto p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="profile-dialog-title" className="text-lg font-bold text-[var(--ink-primary)]">
-              Household &amp; Alert Profile
+            <h2 id="profile-dialog-title" className="text-[18px] font-semibold text-[#FAFAFA]">
+              Household Profile
             </h2>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Set once. ClearAlert tailors every warning, route, and voice message to your home.
+            <p className="text-[12.5px] text-[#71717A] mt-0.5">
+              Gemini tailors every step, member note, and voice script to your home.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close profile dialog"
-            className="h-8 w-8 rounded-lg border border-[var(--border-subtle)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="h-8 w-8 rounded-lg border border-white/[0.10] flex items-center justify-center text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-4">
+          {/* City / Official Source */}
           <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-              <MapPin className="h-3.5 w-3.5" /> Region / City (Official Source)
+            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[#A1A1AA] mb-2">
+              <MapPin className="h-3.5 w-3.5" /> Region &amp; Official Alert Feed
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {cities.map((c) => (
                 <button
                   key={c.id}
@@ -109,22 +127,27 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
                   onClick={() => setCityId(c.id)}
                   className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
                     cityId === c.id
-                      ? 'border-zinc-100 bg-zinc-100 text-zinc-950'
-                      : 'border-white/[0.08] bg-[#09090B] text-zinc-200 hover:border-white/[0.20]'
+                      ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
+                      : 'border-white/[0.08] bg-[#161618] text-[#FAFAFA] hover:border-white/[0.18]'
                   }`}
                 >
-                  <div className="text-sm font-semibold">{c.name}</div>
-                  <div className={`text-[11px] ${cityId === c.id ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                    {c.country} ({c.countryCode})
+                  <div className="text-[13.5px] font-semibold">{c.name}</div>
+                  <div
+                    className={`font-mono-data text-[11px] ${
+                      cityId === c.id ? 'text-zinc-600' : 'text-[#71717A]'
+                    }`}
+                  >
+                    {c.countryCode} · {c.emergencyNumbers[0].number}
                   </div>
                 </button>
               ))}
             </div>
           </div>
 
+          {/* Language */}
           <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-              <Globe className="h-3.5 w-3.5" /> Preferred Language (Text &amp; Voice)
+            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[#A1A1AA] mb-2">
+              <Globe className="h-3.5 w-3.5" /> Language (Text &amp; Voice)
             </label>
             <div className="grid grid-cols-3 gap-2">
               {LANGUAGE_OPTIONS.map((l) => (
@@ -132,10 +155,10 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
                   key={l.code}
                   type="button"
                   onClick={() => setLang(l.code)}
-                  className={`rounded-xl border py-2.5 text-center text-sm font-semibold cursor-pointer transition-colors ${
+                  className={`rounded-xl border py-2.5 text-center text-[13.5px] font-medium cursor-pointer transition-colors ${
                     lang === l.code
-                      ? 'border-white/25 bg-zinc-100 text-zinc-950'
-                      : 'border-white/[0.08] bg-[#09090B] text-zinc-300 hover:border-white/[0.20]'
+                      ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
+                      : 'border-white/[0.08] bg-[#161618] text-[#E4E4E7] hover:border-white/[0.18]'
                   }`}
                 >
                   {l.native}
@@ -144,54 +167,101 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* Mobility Level */}
+          <div>
+            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[#A1A1AA] mb-2">
+              <UserCheck className="h-3.5 w-3.5" /> Household Mobility Level
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {MOBILITY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setMobilityLevel(opt.value)}
+                  className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                    mobilityLevel === opt.value
+                      ? 'border-[#818CF8]/60 bg-[#818CF8]/12 text-[#FAFAFA]'
+                      : 'border-white/[0.08] bg-[#161618] text-[#E4E4E7] hover:border-white/[0.16]'
+                  }`}
+                >
+                  <div className="text-[13px] font-semibold">{opt.label}</div>
+                  <div className="text-[11px] text-[#71717A] mt-0.5">{opt.note}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Age + Living Alone + Pets */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">Your Age</label>
+              <label className="block text-[12px] font-medium text-[#A1A1AA] mb-1">Your Age</label>
               <input
                 type="number"
                 min={1}
                 max={120}
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono-data"
+                className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 text-[13.5px] font-mono-data text-[#FAFAFA]"
               />
             </div>
-            <label className="flex items-center gap-2.5 self-end rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 cursor-pointer">
+            <label className="flex items-center gap-2.5 self-end h-10 rounded-xl border border-white/[0.08] bg-[#161618] px-3.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={hasPets}
                 onChange={(e) => setHasPets(e.target.checked)}
-                className="h-4 w-4 accent-[#0D7A5F]"
+                className="h-4 w-4 accent-[#2DD4BF]"
               />
-              <span className="text-sm font-medium text-[var(--ink-primary)]">Pets at home</span>
+              <span className="text-[13px] font-medium text-[#FAFAFA]">Pets at home</span>
+            </label>
+            <label className="flex items-center gap-2.5 self-end h-10 rounded-xl border border-white/[0.08] bg-[#161618] px-3.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={livingAlone}
+                onChange={(e) => setLivingAlone(e.target.checked)}
+                className="h-4 w-4 accent-[#2DD4BF]"
+              />
+              <span className="text-[13px] font-medium text-[#FAFAFA]">Living alone</span>
             </label>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-              Mobility / Care Notes
+            <label className="block text-[12px] font-medium text-[#A1A1AA] mb-1">
+              Medical Conditions / Essential Medications
+            </label>
+            <input
+              type="text"
+              value={medicalConditions}
+              onChange={(e) => setMedicalConditions(e.target.value)}
+              placeholder="e.g., Insulin refrigeration, asthma inhaler, heart medication"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3.5 py-2 text-[13.5px] text-[#FAFAFA] placeholder:text-[#71717A]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-medium text-[#A1A1AA] mb-1">
+              Mobility &amp; Care Notes
             </label>
             <textarea
               rows={2}
               value={mobilityNotes}
               onChange={(e) => setMobilityNotes(e.target.value)}
               placeholder="e.g., Elderly parent uses walker on ground floor"
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)] resize-none"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3.5 py-2 text-[13.5px] text-[#FAFAFA] placeholder:text-[#71717A] resize-none"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+        <div className="flex justify-end gap-2 pt-3 border-t border-white/[0.08]">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="rounded-xl border border-white/[0.10] px-4 py-2 text-[13px] font-medium text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="rounded-xl bg-zinc-100 text-zinc-950 px-5 py-2 text-sm font-semibold hover:bg-white cursor-pointer"
+            className="rounded-xl bg-[#FAFAFA] text-[#09090B] px-5 py-2 text-[13px] font-semibold hover:bg-white cursor-pointer"
           >
             Save &amp; Personalize
           </button>

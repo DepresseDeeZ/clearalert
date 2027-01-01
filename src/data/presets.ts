@@ -10,6 +10,40 @@ import {
 
 export const CITY_PRESETS: CityPreset[] = [
   {
+    id: 'los-angeles',
+    name: 'Los Angeles',
+    country: 'United States',
+    countryCode: 'US',
+    lat: 34.0522,
+    lon: -118.2437,
+    defaultLang: 'en',
+    officialAgency: 'NOAA National Weather Service',
+    agencyUrl: 'https://www.weather.gov/lox/',
+    coastal: true,
+    emergencyNumbers: [
+      { label: 'Emergency / Police / Fire / EMS', number: '911', purpose: 'US nationwide life-threatening emergencies' },
+      { label: 'Non-Emergency City Services', number: '311', purpose: 'Local shelter updates and city services' },
+      { label: 'Health & Crisis Helpline', number: '988', purpose: '24/7 crisis support line' },
+    ],
+  },
+  {
+    id: 'new-york',
+    name: 'New York',
+    country: 'United States',
+    countryCode: 'US',
+    lat: 40.7128,
+    lon: -74.006,
+    defaultLang: 'en',
+    officialAgency: 'NOAA National Weather Service',
+    agencyUrl: 'https://www.weather.gov/okx/',
+    coastal: true,
+    emergencyNumbers: [
+      { label: 'Emergency / Police / Fire / EMS', number: '911', purpose: 'US nationwide life-threatening emergencies' },
+      { label: 'NYC Services / Notify NYC', number: '311', purpose: 'Local shelter updates and transit advisories' },
+      { label: 'Health & Crisis Helpline', number: '988', purpose: '24/7 crisis support line' },
+    ],
+  },
+  {
     id: 'paderborn',
     name: 'Paderborn',
     country: 'Germany',
@@ -17,7 +51,7 @@ export const CITY_PRESETS: CityPreset[] = [
     lat: 51.7189,
     lon: 8.7575,
     defaultLang: 'de',
-    officialAgency: 'DWD / NINA Civil Protection (Sample)',
+    officialAgency: 'DWD / BBK NINA Civil Protection',
     agencyUrl: 'https://www.bbk.bund.de/DE/Warnung-Vorsorge/Warn-App-NINA/nina_node.html',
     coastal: false,
     emergencyNumbers: [
@@ -34,7 +68,7 @@ export const CITY_PRESETS: CityPreset[] = [
     lat: 19.076,
     lon: 72.8777,
     defaultLang: 'hi',
-    officialAgency: 'NDMA / IMD Alert Feed (Sample)',
+    officialAgency: 'UN/EC GDACS & NDMA Feed',
     agencyUrl: 'https://ndma.gov.in/',
     coastal: true,
     emergencyNumbers: [
@@ -52,7 +86,7 @@ export const CITY_PRESETS: CityPreset[] = [
     lat: 35.6762,
     lon: 139.6503,
     defaultLang: 'en',
-    officialAgency: 'JMA Warning System (Sample)',
+    officialAgency: 'UN/EC GDACS & USGS Seismic',
     agencyUrl: 'https://www.jma.go.jp/jma/indexe.html',
     coastal: true,
     emergencyNumbers: [
@@ -64,17 +98,21 @@ export const CITY_PRESETS: CityPreset[] = [
 ];
 
 export const DEFAULT_PROFILE: HouseholdProfile = {
-  cityId: 'paderborn',
-  city: 'Paderborn, Germany',
+  cityId: 'los-angeles',
+  city: 'Los Angeles, United States',
   age: 26,
   hasPets: true,
+  livingAlone: false,
+  mobilityLevel: 'limited',
+  medicalConditions: 'Daily heart medication (elderly household member)',
+  ageGroups: ['adult', 'elderly', 'child'],
   mobilityNotes: 'Grandmother uses a walker and lives on the ground floor.',
   lastStockCheck: new Date(Date.now() - 22 * 24 * 60 * 60 * 1000).toISOString(),
   checkIntervalDays: 30,
   members: [
     { id: 'm1', name: 'Umang (You)', role: 'self', age: 26, note: 'Primary household contact', status: 'safe', updatedAt: new Date().toISOString() },
-    { id: 'm2', name: 'Dadi (Grandma)', role: 'elderly', age: 74, note: 'Needs heart meds + mobility aid', status: 'pending', updatedAt: new Date().toISOString() },
-    { id: 'm3', name: 'Aarav', role: 'child', age: 7, note: 'Needs spare clothes & comfort item', status: 'safe', updatedAt: new Date().toISOString() },
+    { id: 'm2', name: 'Dadi (Grandma)', role: 'elderly', age: 74, note: 'Needs heart meds + walker', status: 'pending', updatedAt: new Date().toISOString() },
+    { id: 'm3', name: 'Aarav', role: 'child', age: 7, note: 'Spare clothes & comfort item', status: 'safe', updatedAt: new Date().toISOString() },
     { id: 'm4', name: 'Milo (Dog)', role: 'pet', age: 4, note: 'Leash + 3 days kibble', status: 'pending', updatedAt: new Date().toISOString() },
   ],
 };

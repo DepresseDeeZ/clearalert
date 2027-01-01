@@ -6,6 +6,8 @@ export type MemberRole = 'self' | 'child' | 'elderly' | 'adult' | 'pet';
 
 export type CheckInStatus = 'safe' | 'need_help' | 'pending';
 
+export type MobilityLevel = 'independent' | 'limited' | 'wheelchair';
+
 export interface HouseholdMember {
   id: string;
   name: string;
@@ -17,7 +19,7 @@ export interface HouseholdMember {
 }
 
 export interface CityPreset {
-  id: 'paderborn' | 'mumbai' | 'tokyo';
+  id: 'los-angeles' | 'new-york' | 'paderborn' | 'mumbai' | 'tokyo';
   name: string;
   country: string;
   countryCode: string;
@@ -35,6 +37,10 @@ export interface HouseholdProfile {
   city: string;
   age: number;
   hasPets: boolean;
+  livingAlone?: boolean;
+  mobilityLevel?: MobilityLevel;
+  medicalConditions?: string;
+  ageGroups?: string[];
   mobilityNotes: string;
   members: HouseholdMember[];
   lastStockCheck: string;
@@ -42,7 +48,7 @@ export interface HouseholdProfile {
 }
 
 export interface OfficialAlert {
-  id: HazardScenarioId;
+  id: HazardScenarioId | string;
   title: string;
   source: string;
   issuedAt: string;
@@ -60,6 +66,8 @@ export interface ActionStep {
   detail: string;
   priority: 'now' | 'soon' | 'prepare';
   forWho: string;
+  why?: string;
+  quote?: string;
   suppliesToGrab: string[];
 }
 
@@ -70,6 +78,42 @@ export interface ClearAlertPlan {
   steps: ActionStep[];
   mode: 'live-gemini' | 'demo';
   model: string;
+  latencyMs?: number;
+  sourceAttribution?: string;
+  grounded?: boolean;
+}
+
+export interface AskAlertMessage {
+  id: string;
+  question: string;
+  answer: string;
+  grounded: boolean;
+  refused: boolean;
+  quote?: string;
+  reason?: string;
+  latencyMs?: number;
+  model?: string;
+  createdAt: string;
+}
+
+export interface HazardPhotoResult {
+  summary: string;
+  riskLevel: 'low' | 'moderate' | 'elevated' | 'unclear';
+  observed: string[];
+  recommendedActions: string[];
+  safetyDisclaimer: string;
+  latencyMs?: number;
+  model?: string;
+  grounded?: boolean;
+}
+
+export interface PiRelayStatus {
+  status: string;
+  hardwareConnected: boolean;
+  endpointExample: string;
+  transport: string;
+  note: string;
+  samplePayload: Record<string, unknown>;
 }
 
 export interface Shelter {
@@ -111,6 +155,7 @@ export interface LiveHazardTelemetry {
     dailyRainMm: number;
     dailyMaxTempC: number;
     dailyMaxWindKmh: number;
+    weatherCode?: number;
   };
   earthquakes: {
     id: string;
@@ -120,7 +165,7 @@ export interface LiveHazardTelemetry {
     distanceKm: number;
     url: string;
   }[];
-  exposure: {
+  exposure?: {
     index: number;
     level: 'low' | 'moderate' | 'elevated';
     breakdown: {

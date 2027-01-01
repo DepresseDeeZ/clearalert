@@ -3,39 +3,55 @@
 
 :root {
   color-scheme: dark;
+
+  /* Exact ClearAlert High-Trust Dark Tokens */
   --bg-canvas: #09090B;
   --bg-surface: #111113;
-  --bg-subtle: #18181B;
-  --bg-elevated: #1F1F23;
+  --bg-surface-2: #161618;
+  --bg-subtle: #161618;
+  --bg-elevated: #1C1C1F;
+
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
   --ink-primary: #FAFAFA;
   --ink-secondary: #A1A1AA;
   --ink-muted: #71717A;
 
-  --signal: #EF4444;
-  --accent-ready: #10B981;
-  --accent-ready-bg: rgba(16, 185, 129, 0.10);
-  --accent-ready-border: rgba(16, 185, 129, 0.25);
+  /* Semantic Status Tokens */
+  --accent-safe: #2DD4BF;
+  --accent-safe-bg: rgba(45, 212, 191, 0.10);
+  --accent-safe-border: rgba(45, 212, 191, 0.24);
 
+  --accent-ready: #2DD4BF;
+  --accent-ready-bg: rgba(45, 212, 191, 0.10);
+  --accent-ready-border: rgba(45, 212, 191, 0.24);
+
+  --accent-warning: #F59E0B;
   --accent-watch: #F59E0B;
   --accent-watch-bg: rgba(245, 158, 11, 0.10);
-  --accent-watch-border: rgba(245, 158, 11, 0.25);
+  --accent-watch-border: rgba(245, 158, 11, 0.24);
 
+  --accent-emergency: #EF4444;
   --accent-urgent: #EF4444;
-  --accent-urgent-bg: rgba(239, 68, 68, 0.12);
-  --accent-urgent-border: rgba(239, 68, 68, 0.28);
+  --accent-urgent-bg: rgba(239, 68, 68, 0.10);
+  --accent-urgent-border: rgba(239, 68, 68, 0.26);
 
-  --accent-official: #60A5FA;
-  --accent-official-bg: rgba(59, 130, 246, 0.10);
-  --accent-official-border: rgba(59, 130, 246, 0.25);
+  /* Gemini / AI Accent — used sparingly for Grounded badges & attribution */
+  --accent-ai: #818CF8;
+  --accent-ai-bg: rgba(129, 140, 248, 0.10);
+  --accent-ai-border: rgba(129, 140, 248, 0.26);
 
-  --ease-aceternity: cubic-bezier(0.22, 1, 0.36, 1);
+  --accent-official: #A1A1AA;
+  --accent-official-bg: rgba(255, 255, 255, 0.05);
+  --accent-official-border: rgba(255, 255, 255, 0.10);
+
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Geist', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
@@ -52,7 +68,7 @@
   }
 
   ::selection {
-    background-color: rgba(239, 68, 68, 0.28);
+    background-color: rgba(129, 140, 248, 0.28);
     color: #FAFAFA;
   }
 }
@@ -62,44 +78,79 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Aceternity surface card — crisp zinc-900 + hairline border */
+/* Grounded Surface Cards — strict hairline border, never floating neon */
 .surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
-  transition: border-color 180ms var(--ease-aceternity), background-color 180ms var(--ease-aceternity);
+  transition: border-color 180ms var(--ease-calm), background-color 180ms var(--ease-calm);
+}
+
+.surface-card-2 {
+  background-color: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
 }
 
 .surface-card-hover:hover {
   border-color: var(--border-strong);
-  background-color: #141417;
+  background-color: #131316;
 }
 
-/* Subtle Aceternity grid background with radial vignette */
-.ac-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 0%, #000 35%, transparent 100%);
+/* Restrained Aceternity-inspired Dot Pattern with radial fade mask */
+.ca-dot-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.10) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 72% 58% at 50% 10%, #000 20%, transparent 92%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 58% at 50% 10%, #000 20%, transparent 92%);
+}
+
+/* Restrained Magic UI Shimmer Button sweep */
+@keyframes ca-shimmer-sweep {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(180%); }
+}
+
+.ca-shimmer-sweep {
+  animation: ca-shimmer-sweep 4.2s var(--ease-calm) infinite;
+}
+
+/* Restrained Magic UI Border Beam */
+@keyframes ca-border-beam {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.ca-border-beam-ring {
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.06) 35%,
+    rgba(129, 140, 248, 0.34) 50%,
+    rgba(45, 212, 191, 0.24) 56%,
+    rgba(255, 255, 255, 0.06) 72%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  background-size: 240% 240%;
+  animation: ca-border-beam 8s ease-in-out infinite;
 }
 
 /* Native dark <dialog> */
 dialog.clear-dialog {
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 20px;
+  border-radius: 18px;
   background: #111113;
   color: var(--ink-primary);
   box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72);
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(600px, calc(100vw - 24px));
   width: 100%;
   margin: auto;
   overflow: hidden;
   opacity: 0;
-  transform: translateY(10px) scale(0.985);
-  transition: opacity 200ms var(--ease-aceternity), transform 200ms var(--ease-aceternity), display 200ms allow-discrete, overlay 200ms allow-discrete;
+  transform: translateY(8px) scale(0.988);
+  transition: opacity 180ms var(--ease-calm), transform 180ms var(--ease-calm), display 180ms allow-discrete, overlay 180ms allow-discrete;
 }
 
 dialog.clear-dialog[open] {
@@ -110,16 +161,16 @@ dialog.clear-dialog[open] {
 @starting-style {
   dialog.clear-dialog[open] {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(8px) scale(0.988);
   }
 }
 
 dialog.clear-dialog::backdrop {
-  background-color: rgba(0, 0, 0, 0.72);
+  background-color: rgba(0, 0, 0, 0.74);
   backdrop-filter: blur(8px);
 }
 
-/* Monochrome dark Leaflet map tiles matching Aceternity zinc aesthetic */
+/* Monochrome dark Leaflet map tiles */
 .leaflet-container {
   font-family: 'Inter', system-ui, sans-serif;
   background: #09090B;
@@ -132,22 +183,22 @@ dialog.clear-dialog::backdrop {
 }
 
 .leaflet-popup-content-wrapper {
-  background: #18181B;
+  background: #161618;
   color: #FAFAFA;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
 .leaflet-popup-tip {
-  background: #18181B;
+  background: #161618;
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 :focus-visible {
-  outline: 2px solid #FAFAFA;
+  outline: 2px solid #818CF8;
   outline-offset: 2px;
 }
 
@@ -157,5 +208,9 @@ dialog.clear-dialog::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .ca-shimmer-sweep,
+  .ca-border-beam-ring {
+    animation: none !important;
   }
 }

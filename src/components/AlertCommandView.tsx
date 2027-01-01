@@ -1,29 +1,56 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
+  Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
   ExternalLink,
+  HardDriveDownload,
+  HelpCircle,
   MapPin,
+  MessageSquare,
   Phone,
   RefreshCw,
   RotateCcw,
+  Send,
   Square,
   Volume2,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import {
+  AskAlertMessage,
   CityPreset,
   ClearAlertPlan,
+  HazardPhotoResult,
   HazardScenarioId,
+  HouseholdProfile,
   Language,
   OfficialAlert,
+  PiRelayStatus,
 } from '../lib/types';
 import { LANGUAGE_OPTIONS, UI_COPY } from '../lib/i18n';
-import { SpotlightCard } from './ui/AceternityPrimitives';
+import {
+  GlareCard,
+  GroundedBadge,
+  PendingVerificationBadge,
+  RefusedBadge,
+  StatusBadge,
+} from './ui/PremiumUI';
 
 interface AlertCommandViewProps {
   alert: OfficialAlert;
   plan: ClearAlertPlan;
   city: CityPreset;
+  profile: HouseholdProfile;
   language: Language;
+  feedMode: 'live' | 'simulation';
+  onFeedModeChange: (mode: 'live' | 'simulation') => void;
+  liveAlertStatus: string;
+  loadingLiveAlert: boolean;
+  onRefreshLiveAlert: () => void;
   scenario: HazardScenarioId;
   onScenarioChange: (id: HazardScenarioId) => void;
   onRefreshGemini: () => void;
@@ -33,20 +60,38 @@ interface AlertCommandViewProps {
   onResetSteps: () => void;
   onOpenMap: () => void;
   geminiConfigured: boolean;
+  isOnline: boolean;
+  lastCachedAt: string | null;
 }
 
 const SCENARIO_ITEMS: { id: HazardScenarioId; label: string; dot: string }[] = [
-  { id: 'flood', label: 'Flood warning', dot: 'bg-red-500' },
-  { id: 'tsunami', label: 'Tsunami advisory', dot: 'bg-red-600' },
-  { id: 'heatwave', label: 'Heatwave watch', dot: 'bg-amber-400' },
-  { id: 'clear', label: 'All clear', dot: 'bg-emerald-400' },
+  { id: 'flood', label: 'Flood', dot: 'bg-[#EF4444]' },
+  { id: 'tsunami', label: 'Tsunami', dot: 'bg-[#EF4444]' },
+  { id: 'heatwave', label: 'Heatwave', dot: 'bg-[#F59E0B]' },
+  { id: 'clear', label: 'All clear', dot: 'bg-[#2DD4BF]' },
+];
+
+const PRIORITY_GROUPS: {
+  id: 'now' | 'soon' | 'prepare';
+  label: string;
+  tone: string;
+}[] = [
+  { id: 'now', label: 'Do Now', tone: 'text-[#EF4444]' },
+  { id: 'soon', label: 'Do Soon', tone: 'text-[#F59E0B]' },
+  { id: 'prepare', label: 'Prepare', tone: 'text-[#2DD4BF]' },
 ];
 
 export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   alert,
   plan,
   city,
+  profile,
   language,
+  feedMode,
+  onFeedModeChange,
+  liveAlertStatus,
+  loadingLiveAlert,
+  onRefreshLiveAlert,
   scenario,
   onScenarioChange,
   onRefreshGemini,
@@ -56,16 +101,36 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   onResetSteps,
   onOpenMap,
   geminiConfigured,
+  isOnline,
+  lastCachedAt,
 }) => {
   const copy = UI_COPY[language];
   const [secondsLeft, setSecondsLeft] = useState(alert.countdownMinutes * 60);
   const [speaking, setSpeaking] = useState(false);
+  const [ttsCached, setTtsCached] = useState(false);
+  const [expandedWhy, setExpandedWhy] = useState<Record<string, boolean>>({});
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
   const cacheKey = `${language}:${plan.spokenScript}`;
 
-  // Pre-fetch Gemini TTS WAV in the background so tapping Listen plays instantly
+  // Grounded Q&A state
+  const [question, setQuestion] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [askHistory, setAskHistory] = useState<AskAlertMessage[]>([]);
+
+  // Multimodal Hazard Photo state
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoResult, setPhotoResult] = useState<HazardPhotoResult | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  // Raspberry Pi Relay preview state
+  const [piRelay, setPiRelay] = useState<PiRelayStatus | null>(null);
+  const [showPiPayload, setShowPiPayload] = useState(false);
+
+  // Pre-fetch Gemini TTS WAV so tapping Listen plays instantly
   useEffect(() => {
+    setTtsCached(ttsCacheRef.current.has(cacheKey));
     if (!plan.spokenScript || ttsCacheRef.current.has(cacheKey)) return;
     let cancelled = false;
     fetch('/api/tts', {
@@ -80,15 +145,28 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             cacheKey,
             `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`
           );
+          setTtsCached(true);
         }
       })
       .catch(() => {
-        // Silent background pre-fetch failure falls back on click
+        // silent fallback on click
       });
     return () => {
       cancelled = true;
     };
   }, [cacheKey, language, plan.spokenScript]);
+
+  // Fetch honest Raspberry Pi local relay preview contract
+  useEffect(() => {
+    fetch(
+      `/api/pi-relay-status?city=${encodeURIComponent(city.name)}&lang=${language}&severity=${alert.severity}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setPiRelay(d);
+      })
+      .catch(() => {});
+  }, [city.name, language, alert.severity]);
 
   useEffect(() => {
     setSecondsLeft(alert.countdownMinutes * 60);
@@ -124,10 +202,34 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   }, [secondsLeft]);
 
   const completedCount = plan.steps.filter((s) => checkedSteps[s.id]).length;
-  const isUrgent = alert.severity === 'warning';
-  const isWatch = alert.severity === 'watch';
-  const statusTone = isUrgent ? 'text-red-400' : isWatch ? 'text-amber-400' : 'text-emerald-400';
-  const dotTone = isUrgent ? 'bg-red-500' : isWatch ? 'bg-amber-400' : 'bg-emerald-400';
+  const statusLevel: 'safe' | 'warning' | 'emergency' =
+    alert.severity === 'warning'
+      ? 'emergency'
+      : alert.severity === 'watch' || alert.severity === 'advisory'
+      ? 'warning'
+      : 'safe';
+
+  const statusColorClass =
+    statusLevel === 'emergency'
+      ? 'text-[#EF4444]'
+      : statusLevel === 'warning'
+      ? 'text-[#F59E0B]'
+      : 'text-[#2DD4BF]';
+
+  const statusBorderClass =
+    statusLevel === 'emergency'
+      ? 'border-l-2 border-l-[#EF4444]'
+      : statusLevel === 'warning'
+      ? 'border-l-2 border-l-[#F59E0B]'
+      : 'border-l-2 border-l-[#2DD4BF]';
+
+  const attributionText =
+    plan.sourceAttribution ||
+    `Based on ${alert.source} issued at ${new Date(alert.issuedAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })}`;
 
   const handleToggleSpeech = async () => {
     if (speaking) {
@@ -159,6 +261,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         if (data.mode === 'live-tts' && data.audioBase64) {
           const src = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
           ttsCacheRef.current.set(cacheKey, src);
+          setTtsCached(true);
           const audio = new Audio(src);
           audioRef.current = audio;
           audio.onended = () => setSpeaking(false);
@@ -168,7 +271,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         }
       }
     } catch {
-      // fall through to browser speech
+      // fall through to browser voice
     }
     if ('speechSynthesis' in window) {
       const utterance = new SpeechSynthesisUtterance(plan.spokenScript);
@@ -183,216 +286,758 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
     }
   };
 
+  const handleAsk = async (presetQuestion?: string) => {
+    const q = (presetQuestion ?? question).trim();
+    if (!q || asking) return;
+    setAsking(true);
+    setQuestion('');
+    try {
+      const resp = await fetch('/api/ask-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          officialText: alert.officialText,
+          title: alert.title,
+          source: alert.source,
+          household: {
+            mobilityLevel: profile.mobilityLevel,
+            livingAlone: profile.livingAlone,
+            medicalConditions: profile.medicalConditions,
+            hasPets: profile.hasPets,
+            members: profile.members.map((m) => ({
+              name: m.name,
+              role: m.role,
+              age: m.age,
+              note: m.note,
+            })),
+          },
+          language,
+        }),
+      });
+      const data = await resp.json();
+      setAskHistory((prev) => [
+        {
+          id: `q-${Date.now()}`,
+          question: q,
+          answer: data.answer || 'No answer returned.',
+          grounded: Boolean(data.grounded),
+          refused: Boolean(data.refused || !data.grounded),
+          quote: data.quote,
+          reason: data.reason,
+          latencyMs: data.latencyMs,
+          model: data.model,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    } catch {
+      setAskHistory((prev) => [
+        {
+          id: `q-${Date.now()}`,
+          question: q,
+          answer: 'Could not reach the backend server right now. Check connection and try again.',
+          grounded: false,
+          refused: true,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoError(null);
+    setPhotoResult(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      setPhotoPreview(dataUrl);
+      setPhotoLoading(true);
+      try {
+        const resp = await fetch('/api/analyze-hazard-photo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: dataUrl,
+            mimeType: file.type || 'image/jpeg',
+            officialText: alert.officialText,
+            title: alert.title,
+            source: alert.source,
+            language,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.result) {
+          setPhotoError(data.error || 'Could not analyze scene photo.');
+        } else {
+          setPhotoResult({
+            ...data.result,
+            latencyMs: data.latencyMs,
+            model: data.model,
+            grounded: Boolean(data.grounded),
+          });
+        }
+      } catch {
+        setPhotoError('Backend unavailable. Ensure server is running on port 3001.');
+      } finally {
+        setPhotoLoading(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const starterQuestions = [
+    'What should we move or avoid first?',
+    'How does this affect elderly family?',
+    'How deep will water be on Main Street tomorrow?',
+  ];
+
+  const householdChips = [
+    `${profile.members.length} members`,
+    profile.mobilityLevel ? `Mobility: ${profile.mobilityLevel}` : null,
+    profile.livingAlone ? 'Living alone' : null,
+    profile.hasPets ? 'Pets' : null,
+    profile.medicalConditions ? 'Medical notes set' : null,
+  ].filter(Boolean) as string[];
+
   return (
     <div className="space-y-6">
-      {/* Quiet Simulation Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Judge Demo Mode Bar: Live Official Feed vs Test Simulation */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12px] text-zinc-500 mr-1">Simulation:</span>
-          {SCENARIO_ITEMS.map((item) => {
-            const active = scenario === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  stopSpeech();
-                  onScenarioChange(item.id);
-                }}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'border-white/25 bg-zinc-100 text-zinc-950'
-                    : 'border-white/[0.08] bg-[#111113] text-zinc-400 hover:border-white/[0.16] hover:text-zinc-100'
-                }`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          onClick={onRefreshGemini}
-          disabled={loadingPlan}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-zinc-300 transition-colors hover:border-white/[0.20] hover:text-white cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loadingPlan ? 'animate-spin' : ''}`} />
-          Re-translate
-        </button>
-      </div>
-
-      {/* Primary Hero Alert Surface */}
-      <SpotlightCard className="p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-          <div className="space-y-4 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-zinc-400">
-              <span className={`inline-flex items-center gap-2 font-medium ${statusTone}`}>
-                <span className={`h-2 w-2 rounded-full ${dotTone}`} />
-                {alert.isTest ? 'Test simulation' : 'Official warning'}
-              </span>
-              <span className="text-zinc-500">{alert.source}</span>
-              <span className="font-mono-data text-zinc-500">
-                {plan.mode === 'live-gemini'
-                  ? `Live · ${plan.model}`
-                  : geminiConfigured
-                  ? 'Gemini ready'
-                  : 'Built-in plan'}
-              </span>
-            </div>
-
-            <h1 className="text-[clamp(1.6rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-white">
-              {plan.headline}
-            </h1>
-            {loadingPlan && (
-              <p className="font-mono-data text-[11.5px] text-zinc-500">
-                Updating plan with Gemini...
-              </p>
-            )}
-
-            <p className="text-[14.5px] leading-relaxed text-zinc-400">
-              {plan.plainSummary}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                onClick={handleToggleSpeech}
-                className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-[13.5px] font-semibold transition-colors cursor-pointer ${
-                  speaking
-                    ? 'bg-red-600 text-white hover:bg-red-500'
-                    : 'bg-zinc-100 text-zinc-950 hover:bg-white'
-                }`}
-              >
-                {speaking ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-4 w-4" />}
-                <span>{speaking ? copy.stopVoice || 'Stop' : copy.listenLabel || 'Listen aloud'}</span>
-              </button>
-
-              <button
-                onClick={onOpenMap}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.12] bg-zinc-900 px-4 text-[13.5px] font-medium text-zinc-100 transition-colors hover:border-white/[0.24] hover:bg-zinc-800 cursor-pointer"
-              >
-                <MapPin className="h-4 w-4 text-zinc-400" />
-                {copy.tabs.map}
-              </button>
-            </div>
+          <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#09090B] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeech();
+                onFeedModeChange('live');
+              }}
+              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                feedMode === 'live'
+                  ? 'bg-[#2DD4BF]/15 text-[#2DD4BF]'
+                  : 'text-[#71717A] hover:text-[#FAFAFA]'
+              }`}
+            >
+              Live Feed
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeech();
+                onFeedModeChange('simulation');
+              }}
+              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                feedMode === 'simulation'
+                  ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
+                  : 'text-[#71717A] hover:text-[#FAFAFA]'
+              }`}
+            >
+              Simulation
+            </button>
           </div>
 
-          {/* Minimal Action Window Readout */}
-          {alert.countdownMinutes > 0 && (
-            <div className="shrink-0 border-t border-white/[0.08] pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
-              <div className="text-[12px] text-zinc-500">Action window</div>
-              <div className={`font-mono-data mt-1.5 text-[42px] font-semibold leading-none tracking-[-0.03em] ${statusTone}`}>
-                {formattedTime}
-              </div>
-              <div className="mt-2 font-mono-data text-[12px] text-zinc-500">
-                {completedCount}/{plan.steps.length} steps complete
-              </div>
-            </div>
-          )}
-        </div>
-      </SpotlightCard>
-
-      {/* Main Split: Action Plan (left) + Verbatim Official Text & Numbers (right) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <SpotlightCard className="p-6 lg:col-span-7">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-[16px] font-semibold text-white">Action steps for your household</h2>
-            {completedCount > 0 && (
-              <button
-                onClick={onResetSteps}
-                className="inline-flex items-center gap-1 text-[12px] text-zinc-500 hover:text-zinc-200 cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Reset
-              </button>
-            )}
-          </div>
-
-          <div className="mt-3 divide-y divide-white/[0.07] border-t border-b border-white/[0.07]">
-            {plan.steps.map((step, idx) => {
-              const done = Boolean(checkedSteps[step.id]);
-              return (
-                <button
-                  key={step.id}
-                  onClick={() => onToggleStep(step.id)}
-                  className="flex w-full items-start gap-4 py-4 text-left transition-colors hover:bg-zinc-900/50 px-2 -mx-2 rounded-lg cursor-pointer"
-                >
-                  <div
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11.5px] font-mono-data transition-colors ${
-                      done
-                        ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
-                        : 'border-white/20 text-zinc-400'
+          {feedMode === 'simulation' ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {SCENARIO_ITEMS.map((item) => {
+                const active = scenario === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      stopSpeech();
+                      onScenarioChange(item.id);
+                    }}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'border-white/25 bg-[#FAFAFA] text-[#09090B]'
+                        : 'border-white/[0.08] bg-[#161618] text-[#A1A1AA] hover:text-[#FAFAFA]'
                     }`}
                   >
-                    {done ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : idx + 1}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span
-                        className={`text-[14.5px] font-medium ${
-                          done ? 'text-zinc-500 line-through' : 'text-zinc-100'
-                        }`}
-                      >
-                        {step.title}
-                      </span>
-                      <span className="font-mono-data text-[11px] text-zinc-500">
-                        {step.priority} · {step.forWho}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[13.5px] leading-relaxed text-zinc-400">
-                      {step.detail}
-                    </p>
-                  </div>
+                    <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="font-mono-data text-[12px] text-[#A1A1AA] px-1">
+              {loadingLiveAlert ? 'Polling official agency...' : liveAlertStatus}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {feedMode === 'live' && (
+            <button
+              type="button"
+              onClick={onRefreshLiveAlert}
+              disabled={loadingLiveAlert}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#161618] px-3 text-[12px] font-medium text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingLiveAlert ? 'animate-spin' : ''}`} />
+              Poll Feed
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onRefreshGemini}
+            disabled={loadingPlan}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#818CF8]/25 bg-[#818CF8]/10 px-3 text-[12px] font-medium text-[#C7D2FE] hover:bg-[#818CF8]/15 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingPlan ? 'animate-spin' : ''}`} />
+            {copy.refreshGemini}
+          </button>
+        </div>
+      </div>
+
+      {/* Primary Status Header (SAFE / WARNING / EMERGENCY) */}
+      <motion.div
+        key={`${alert.id}-${statusLevel}`}
+        initial={{ opacity: 0.85, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <GlareCard className={`p-6 sm:p-8 ${statusBorderClass}`}>
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
+            <div className="space-y-4 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge
+                  level={statusLevel}
+                  label={
+                    alert.isTest
+                      ? `${statusLevel.toUpperCase()} · ${copy.testBadge}`
+                      : `${statusLevel.toUpperCase()} · OFFICIAL`
+                  }
+                />
+                {plan.mode === 'live-gemini' ? (
+                  <GroundedBadge label="Grounded" latencyMs={plan.latencyMs} />
+                ) : (
+                  <PendingVerificationBadge
+                    label={geminiConfigured ? 'Gemini syncing...' : 'Local deterministic plan'}
+                  />
+                )}
+                {!isOnline && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/25 bg-[#F59E0B]/10 px-2.5 py-0.5 font-mono-data text-[11px] text-[#F59E0B]">
+                    <WifiOff className="h-3 w-3" />
+                    Offline cache
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <h1 className="text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-[#FAFAFA]">
+                  {plan.headline}
+                </h1>
+                <p className="mt-2 font-mono-data text-[12px] text-[#71717A]">
+                  {attributionText}
+                </p>
+              </div>
+
+              <p className="text-[14.5px] leading-[1.6] text-[#A1A1AA]">
+                {plan.plainSummary}
+              </p>
+
+              {/* Household Personalization Summary */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {householdChips.map((chip) => (
+                  <span
+                    key={chip}
+                    className="rounded-md border border-white/[0.08] bg-[#161618] px-2.5 py-1 font-mono-data text-[11px] text-[#A1A1AA]"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handleToggleSpeech}
+                  className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold transition-colors cursor-pointer ${
+                    speaking
+                      ? 'bg-[#EF4444] text-white hover:bg-[#DC2626]'
+                      : 'bg-[#FAFAFA] text-[#09090B] hover:bg-white'
+                  }`}
+                >
+                  {speaking ? (
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                  <span>{speaking ? copy.stopBtn : copy.speakBtn}</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenMap}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.12] bg-[#161618] px-4 text-[13.5px] font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.22] cursor-pointer"
+                >
+                  <MapPin className="h-4 w-4 text-[#A1A1AA]" />
+                  {copy.tabs.map}
+                </button>
+              </div>
+            </div>
+
+            {/* Action Window */}
+            <div className="shrink-0 border-t border-white/[0.08] pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0 min-w-[180px]">
+              {alert.countdownMinutes > 0 ? (
+                <>
+                  <div className="text-[12px] text-[#71717A]">{copy.countdownLabel}</div>
+                  <div
+                    className={`font-mono-data mt-1 text-[40px] font-semibold leading-none tracking-[-0.03em] ${statusColorClass}`}
+                  >
+                    {formattedTime}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-[12px] text-[#71717A]">Current status</div>
+                  <div className="mt-1 text-[28px] font-semibold leading-none text-[#2DD4BF]">
+                    Clear
+                  </div>
+                </>
+              )}
+              <div className="mt-3 font-mono-data text-[12px] text-[#A1A1AA]">
+                {completedCount}/{plan.steps.length} steps complete
+              </div>
+              <div className="mt-1 font-mono-data text-[11px] text-[#71717A]">
+                {ttsCached ? 'Voice audio cached' : 'Voice ready'}
+              </div>
+            </div>
+          </div>
+        </GlareCard>
+      </motion.div>
+
+      {/* Side-by-Side Comparison: Personalized Plan (left) + Verbatim Official Text & Verified Numbers (right) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <GlareCard className="p-6 lg:col-span-7">
+          <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/[0.08]">
+            <div>
+              <h2 className="text-[16px] font-semibold text-[#FAFAFA]">
+                {copy.clearAlertLabel}
+              </h2>
+              <p className="text-[12.5px] text-[#71717A] mt-0.5">
+                Grouped by urgency and personalized for your household.
+              </p>
+            </div>
+            {completedCount > 0 && (
+              <button
+                type="button"
+                onClick={onResetSteps}
+                className="inline-flex items-center gap-1 text-[12px] text-[#71717A] hover:text-[#FAFAFA] cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                {copy.resetChecklist}
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 space-y-6">
+            {PRIORITY_GROUPS.map((group) => {
+              const items = plan.steps.filter((s) => s.priority === group.id);
+              if (items.length === 0) return null;
+              return (
+                <div key={group.id} className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className={`font-mono-data text-[11.5px] font-semibold uppercase tracking-[0.06em] ${group.tone}`}>
+                      {group.label}
+                    </span>
+                    <span className="font-mono-data text-[11px] text-[#71717A]">
+                      {items.length} {items.length === 1 ? 'step' : 'steps'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {items.map((step) => {
+                      const done = Boolean(checkedSteps[step.id]);
+                      const globalIndex = plan.steps.findIndex((s) => s.id === step.id) + 1;
+                      const whyOpen = Boolean(expandedWhy[step.id]);
+                      return (
+                        <div
+                          key={step.id}
+                          className="rounded-xl border border-white/[0.08] bg-[#161618] p-4 transition-colors hover:border-white/[0.14]"
+                        >
+                          <div className="flex items-start gap-3.5">
+                            <button
+                              type="button"
+                              onClick={() => onToggleStep(step.id)}
+                              aria-label={`Mark "${step.title}" complete`}
+                              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono-data text-[11px] transition-colors cursor-pointer ${
+                                done
+                                  ? 'border-[#2DD4BF] bg-[#2DD4BF] text-[#09090B]'
+                                  : 'border-white/20 text-[#A1A1AA] hover:border-white/40'
+                              }`}
+                            >
+                              {done ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : globalIndex}
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span
+                                  className={`text-[14.5px] font-medium ${
+                                    done ? 'text-[#71717A] line-through' : 'text-[#FAFAFA]'
+                                  }`}
+                                >
+                                  {step.title}
+                                </span>
+                                <span className="rounded bg-white/[0.05] px-2 py-0.5 font-mono-data text-[11px] text-[#A1A1AA]">
+                                  {step.forWho}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[13.5px] leading-[1.55] text-[#A1A1AA]">
+                                {step.detail}
+                              </p>
+
+                              {step.suppliesToGrab?.length > 0 && (
+                                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                  {step.suppliesToGrab.map((item) => (
+                                    <span
+                                      key={item}
+                                      className="rounded border border-white/[0.07] bg-[#111113] px-2 py-0.5 text-[11px] text-[#71717A]"
+                                    >
+                                      {item}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedWhy((prev) => ({ ...prev, [step.id]: !prev[step.id] }))
+                                }
+                                className="mt-3 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#818CF8] hover:text-[#A5B4FC] cursor-pointer"
+                              >
+                                <HelpCircle className="h-3 w-3" />
+                                Why this recommendation?
+                                {whyOpen ? (
+                                  <ChevronUp className="h-3 w-3" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3" />
+                                )}
+                              </button>
+
+                              {whyOpen && (
+                                <div className="mt-2 rounded-lg border border-[#818CF8]/20 bg-[#818CF8]/[0.06] p-3 text-[12px] leading-relaxed text-[#C7D2FE]">
+                                  <p>
+                                    {step.why ||
+                                      `Matched directly from ${alert.source} to protect ${step.forWho.toLowerCase()}.`}
+                                  </p>
+                                  {step.quote && (
+                                    <p className="mt-1.5 font-mono-data text-[11px] text-[#A1A1AA]">
+                                      Official excerpt: “{step.quote}”
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </div>
-        </SpotlightCard>
+        </GlareCard>
 
+        {/* Secondary Verbatim Official Panel + Large One-Tap Verified Numbers */}
         <div className="space-y-4 lg:col-span-5">
-          <SpotlightCard className="p-6 space-y-3">
+          <GlareCard className="p-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14.5px] font-semibold text-white">Official alert text (verbatim)</h3>
+              <h3 className="text-[14.5px] font-semibold text-[#FAFAFA]">
+                {copy.officialLabel}
+              </h3>
               <a
-                href={alert.officialUrl}
+                href={alert.verifiedSourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[12px] text-zinc-400 hover:text-white"
+                className="inline-flex items-center gap-1 text-[12px] text-[#A1A1AA] hover:text-[#FAFAFA]"
               >
                 Source <ExternalLink className="h-3 w-3" />
               </a>
             </div>
-            <p className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4 text-[13px] leading-relaxed text-zinc-300">
+            <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-4 text-[13px] leading-[1.65] text-[#A1A1AA]">
               {alert.officialText}
-            </p>
-            <div className="flex items-center justify-between font-mono-data text-[11.5px] text-zinc-500">
-              <span>{city.name}, {city.countryCode}</span>
-              <span>{new Date(alert.issuedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
-          </SpotlightCard>
+            <div className="flex items-center justify-between font-mono-data text-[11.5px] text-[#71717A]">
+              <span>
+                {city.name}, {city.countryCode}
+              </span>
+              <span>
+                {new Date(alert.issuedAt).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            </div>
+          </GlareCard>
 
-          <SpotlightCard className="p-6">
-            <h3 className="mb-3 text-[14.5px] font-semibold text-white">Verified emergency numbers</h3>
-            <div className="divide-y divide-white/[0.07] border-t border-b border-white/[0.07]">
-              {city.emergencyNumbers.map((num) => (
+          <GlareCard className="p-6">
+            <h3 className="mb-3 text-[14.5px] font-semibold text-[#FAFAFA]">
+              {copy.emergencyNumbers}
+            </h3>
+            <div className="space-y-2.5">
+              {city.emergencyNumbers.map((num, idx) => (
                 <a
                   key={num.number}
-                  href={`tel:${num.number}`}
-                  className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-zinc-900/50 px-2 -mx-2 rounded-lg"
+                  href={`tel:${num.number.replace(/\s+/g, '')}`}
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 transition-colors ${
+                    idx === 0
+                      ? 'border-[#EF4444]/30 bg-[#EF4444]/10 hover:bg-[#EF4444]/15'
+                      : 'border-white/[0.08] bg-[#161618] hover:border-white/[0.16]'
+                  }`}
                 >
-                  <div>
-                    <div className="text-[13.5px] font-medium text-zinc-100">{num.label}</div>
-                    <div className="text-[12px] text-zinc-500">{num.note}</div>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-medium text-[#FAFAFA]">{num.label}</div>
+                    <div className="text-[12px] text-[#71717A] truncate">{num.purpose}</div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 font-mono-data text-[15px] font-semibold text-red-400">
-                    <Phone className="h-3.5 w-3.5" />
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1.5 font-mono-data text-[17px] font-semibold ${
+                      idx === 0 ? 'text-[#EF4444]' : 'text-[#FAFAFA]'
+                    }`}
+                  >
+                    <Phone className="h-4 w-4" />
                     {num.number}
                   </span>
                 </a>
               ))}
             </div>
-          </SpotlightCard>
+            <p className="mt-3 text-[11.5px] text-[#71717A]">
+              ClearAlert never replaces official emergency channels. Call local services first in immediate danger.
+            </p>
+          </GlareCard>
         </div>
       </div>
+
+      {/* Deep Hackathon Feature Row: Grounded Q&A + Multimodal Scene Photo Analysis */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Conversational "Ask About This Alert" */}
+        <GlareCard className="p-6 lg:col-span-7 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="inline-flex items-center gap-2 text-[15.5px] font-semibold text-[#FAFAFA]">
+                <MessageSquare className="h-4 w-4 text-[#818CF8]" />
+                Ask about this alert
+              </h3>
+              <p className="mt-0.5 text-[12.5px] text-[#71717A]">
+                Answers strictly from the official alert text and your household profile ({language.toUpperCase()}).
+              </p>
+            </div>
+            <GroundedBadge label="Refusal-enforced" />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {starterQuestions.map((sq) => (
+              <button
+                key={sq}
+                type="button"
+                onClick={() => handleAsk(sq)}
+                className="rounded-lg border border-white/[0.08] bg-[#161618] px-2.5 py-1.5 text-[12px] text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer"
+              >
+                {sq}
+              </button>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAsk();
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask a question about the current alert..."
+              className="flex-1 rounded-xl border border-white/[0.08] bg-[#09090B] px-3.5 py-2.5 text-[13.5px] text-[#FAFAFA] placeholder:text-[#71717A]"
+            />
+            <button
+              type="submit"
+              disabled={asking || !question.trim()}
+              className="inline-flex h-10.5 items-center gap-1.5 rounded-xl bg-[#FAFAFA] px-4 text-[13px] font-semibold text-[#09090B] hover:bg-white cursor-pointer disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {asking ? 'Checking...' : 'Ask'}
+            </button>
+          </form>
+
+          {askHistory.length > 0 && (
+            <div className="space-y-3 border-t border-white/[0.08] pt-4 max-h-[300px] overflow-y-auto">
+              {askHistory.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-white/[0.08] bg-[#161618] p-3.5 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-medium text-[#FAFAFA]">
+                      “{item.question}”
+                    </span>
+                    {item.refused ? (
+                      <RefusedBadge latencyMs={item.latencyMs} />
+                    ) : (
+                      <GroundedBadge label="Grounded" latencyMs={item.latencyMs} />
+                    )}
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-[#A1A1AA]">{item.answer}</p>
+                  {item.quote && (
+                    <p className="font-mono-data text-[11px] text-[#71717A]">
+                      Source quote: “{item.quote}”
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </GlareCard>
+
+        {/* Multimodal Hazard Scene Photo Analysis */}
+        <GlareCard className="p-6 lg:col-span-5 flex flex-col gap-4">
+          <div>
+            <h3 className="inline-flex items-center gap-2 text-[15.5px] font-semibold text-[#FAFAFA]">
+              <Camera className="h-4 w-4 text-[#A1A1AA]" />
+              Hazard scene photo check
+            </h3>
+            <p className="mt-0.5 text-[12.5px] text-[#71717A]">
+              Upload a photo of flooding, wind damage, or debris. Gemini analyzes it strictly within the active alert context.
+            </p>
+          </div>
+
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.16] bg-[#09090B] px-4 py-6 text-center transition-colors hover:border-white/[0.28]">
+            <Camera className="h-5 w-5 text-[#A1A1AA]" />
+            <span className="mt-2 text-[13px] font-medium text-[#FAFAFA]">
+              {photoLoading ? 'Analyzing with Gemini...' : 'Select a scene photo'}
+            </span>
+            <span className="mt-0.5 text-[11.5px] text-[#71717A]">
+              JPG or PNG · analyzed via Gemini 3.5 Flash Lite
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+            />
+          </label>
+
+          {photoPreview && (
+            <img
+              src={photoPreview}
+              alt="Uploaded hazard scene"
+              className="h-36 w-full rounded-xl object-cover border border-white/[0.08]"
+            />
+          )}
+
+          {photoError && (
+            <div className="rounded-xl border border-[#F59E0B]/25 bg-[#F59E0B]/10 p-3 text-[12.5px] text-[#F59E0B]">
+              {photoError}
+            </div>
+          )}
+
+          {photoResult && (
+            <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#161618] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatusBadge
+                  level={
+                    photoResult.riskLevel === 'elevated'
+                      ? 'emergency'
+                      : photoResult.riskLevel === 'moderate'
+                      ? 'warning'
+                      : 'safe'
+                  }
+                  label={`Risk: ${photoResult.riskLevel.toUpperCase()}`}
+                />
+                <GroundedBadge label="Visual check" latencyMs={photoResult.latencyMs} />
+              </div>
+              <p className="text-[13px] leading-relaxed text-[#FAFAFA]">{photoResult.summary}</p>
+              {photoResult.observed.length > 0 && (
+                <ul className="space-y-1 text-[12px] text-[#A1A1AA] list-disc pl-4">
+                  {photoResult.observed.map((o, i) => (
+                    <li key={i}>{o}</li>
+                  ))}
+                </ul>
+              )}
+              {photoResult.recommendedActions.length > 0 && (
+                <div className="border-t border-white/[0.08] pt-2.5 space-y-1">
+                  <div className="font-mono-data text-[11px] uppercase text-[#2DD4BF]">
+                    Suggested next steps
+                  </div>
+                  {photoResult.recommendedActions.map((a, i) => (
+                    <div key={i} className="text-[12.5px] text-[#E4E4E7]">
+                      {i + 1}. {a}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-[11px] text-[#71717A] border-t border-white/[0.06] pt-2">
+                {photoResult.safetyDisclaimer}
+              </p>
+            </div>
+          )}
+        </GlareCard>
+      </div>
+
+      {/* Offline-First Architecture & Raspberry Pi Audio Relay Panel */}
+      <GlareCard className="p-5 sm:p-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-[#FAFAFA]">
+              {isOnline ? (
+                <Wifi className="h-4 w-4 text-[#2DD4BF]" />
+              ) : (
+                <WifiOff className="h-4 w-4 text-[#F59E0B]" />
+              )}
+              {isOnline ? 'Online · syncing feeds' : 'Offline · using cached data'}
+            </div>
+            <div className="flex items-center gap-1.5 font-mono-data text-[11.5px] text-[#A1A1AA]">
+              <HardDriveDownload className="h-3.5 w-3.5 text-[#71717A]" />
+              Alert &amp; plan cached
+              {lastCachedAt
+                ? ` · ${new Date(lastCachedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}`
+                : ''}
+            </div>
+            <div className="flex items-center gap-1.5 font-mono-data text-[11.5px] text-[#A1A1AA]">
+              <Cpu className="h-3.5 w-3.5 text-[#71717A]" />
+              Pi audio relay: {piRelay?.status || 'ready-to-pair'} (local preview)
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowPiPayload((v) => !v)}
+            className="inline-flex h-8.5 items-center gap-1.5 self-start rounded-lg border border-white/[0.10] bg-[#161618] px-3 text-[12px] font-medium text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer md:self-auto"
+          >
+            {showPiPayload ? 'Hide Pi relay payload' : 'Inspect Pi relay payload'}
+          </button>
+        </div>
+
+        {showPiPayload && piRelay && (
+          <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#09090B] p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="font-medium text-[#FAFAFA]">
+                {piRelay.transport} · {piRelay.endpointExample}
+              </span>
+              <span className="font-mono-data text-[11px] text-[#F59E0B]">
+                Hardware not connected · JSON preview
+              </span>
+            </div>
+            <p className="text-[12px] text-[#71717A]">{piRelay.note}</p>
+            <pre className="overflow-x-auto rounded-lg border border-white/[0.06] bg-[#111113] p-3 font-mono-data text-[11.5px] text-[#A1A1AA]">
+              {JSON.stringify(piRelay.samplePayload, null, 2)}
+            </pre>
+          </div>
+        )}
+      </GlareCard>
     </div>
   );
 };

@@ -7,6 +7,8 @@ import {
   Package,
   Settings2,
   Users,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import {
   buildDefaultSupplies,
@@ -23,6 +25,7 @@ import {
   Language,
   LiveHazardTelemetry,
   MemberRole,
+  OfficialAlert,
   PhotoAuditResult,
   Shelter,
   SupplyItem,
@@ -40,15 +43,20 @@ import { MovingTabs } from './components/ui/AceternityPrimitives';
 
 type TabId = 'alert' | 'map' | 'supplies' | 'monitor' | 'guides' | 'family';
 
-const STORAGE_KEY = 'clearalert_state_v1';
+const STORAGE_KEY = 'clearalert_state_v2';
 
-function loadSavedState(): {
+interface SavedState {
   profile?: HouseholdProfile;
   language?: Language;
   supplies?: SupplyItem[];
-} {
+  cachedAlert?: OfficialAlert;
+  cachedPlan?: ClearAlertPlan;
+  lastCachedAt?: string;
+}
+
+function loadSavedState(): SavedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('clearalert_state_v1');
     if (!raw) return {};
     return JSON.parse(raw);
   } catch {
@@ -62,8 +70,14 @@ export function App() {
   const [language, setLanguage] = useState<Language>(initial.language || 'en');
   const [showLanding, setShowLanding] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<TabId>('alert');
+  const [feedMode, setFeedMode] = useState<'live' | 'simulation'>('simulation');
   const [scenario, setScenario] = useState<HazardScenarioId>('flood');
   const [profileOpen, setProfileOpen] = useState(false);
+
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [lastCachedAt, setLastCachedAt] = useState<string | null>(initial.lastCachedAt || null);
 
   const [supplies, setSupplies] = useState<SupplyItem[]>(
     initial.supplies || buildDefaultSupplies(initial.profile || DEFAULT_PROFILE)
@@ -71,14 +85,23 @@ export function App() {
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const [geminiConfigured, setGeminiConfigured] = useState(false);
 
+  const [liveAlert, setLiveAlert] = useState<OfficialAlert | null>(null);
+  const [liveAlertStatus, setLiveAlertStatus] = useState<string>('Ready to poll official feeds');
+  const [loadingLiveAlert, setLoadingLiveAlert] = useState(false);
+
   const city = useMemo(
     () => CITY_PRESETS.find((c) => c.id === profile.cityId) || CITY_PRESETS[0],
     [profile.cityId]
   );
 
-  const officialAlert = useMemo(() => getOfficialAlert(scenario, city), [scenario, city]);
+  const simulationAlert = useMemo(() => getOfficialAlert(scenario, city), [scenario, city]);
+  const activeAlert: OfficialAlert =
+    feedMode === 'live' && liveAlert ? liveAlert : simulationAlert;
+
   const [plan, setPlan] = useState<ClearAlertPlan>(() =>
-    buildDemoPlan(officialAlert, profile, language)
+    initial.cachedPlan && feedMode === 'simulation'
+      ? initial.cachedPlan
+      : buildDemoPlan(simulationAlert, profile, language)
   );
   const [loadingPlan, setLoadingPlan] = useState(false);
 
@@ -86,17 +109,41 @@ export function App() {
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
 
   const [shelters, setShelters] = useState<Shelter[]>([]);
-  const [shelterSource, setShelterSource] = useState('Loading…');
+  const [shelterSource, setShelterSource] = useState('Loading...');
   const [loadingShelters, setLoadingShelters] = useState(false);
 
-  // Persist user profile, language, and supply sheet locally
+  // Track connectivity for visible offline-first status
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Persist user profile, language, supply sheet, latest alert, and plan offline
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ profile, language, supplies }));
+      const ts = new Date().toISOString();
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          profile,
+          language,
+          supplies,
+          cachedAlert: activeAlert,
+          cachedPlan: plan,
+          lastCachedAt: ts,
+        })
+      );
+      setLastCachedAt(ts);
     } catch {
-      // ignore storage quota errors
+      // ignore quota errors
     }
-  }, [profile, language, supplies]);
+  }, [profile, language, supplies, activeAlert, plan]);
 
   // Check backend health / Gemini API availability
   useEffect(() => {
@@ -117,7 +164,7 @@ export function App() {
         setTelemetry(data);
       }
     } catch {
-      // leave previous telemetry if offline
+      // retain cached telemetry when offline
     } finally {
       setLoadingTelemetry(false);
     }
@@ -141,15 +188,72 @@ export function App() {
     }
   }, [city.lat, city.lon, city.id]);
 
+  const fetchLiveOfficialAlert = useCallback(async () => {
+    setLoadingLiveAlert(true);
+    try {
+      const resp = await fetch(
+        `/api/official-alerts?lat=${city.lat}&lon=${city.lon}&city=${encodeURIComponent(city.name)}`
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+        if (alerts.length > 0) {
+          const top = alerts[0];
+          const sev: OfficialAlert['severity'] =
+            String(top.severity || '').toLowerCase().includes('extreme') ||
+            String(top.severity || '').toLowerCase().includes('severe')
+              ? 'warning'
+              : 'watch';
+          setLiveAlert({
+            id: String(top.id || 'live-0'),
+            title: top.headline || top.event || `Official Alert: ${city.name}`,
+            source: data.source || city.officialAgency,
+            issuedAt: top.sent || new Date().toISOString(),
+            severity: sev,
+            isTest: false,
+            countdownMinutes: 60,
+            hazardRadiusMeters: 3000,
+            officialText: top.description || top.headline || 'Official advisory active.',
+            verifiedSourceUrl: top.url || city.agencyUrl,
+          });
+          setLiveAlertStatus(`${alerts.length} live alert(s) from ${data.source || city.officialAgency}`);
+        } else {
+          setLiveAlert({
+            id: 'clear',
+            title: `All Clear: ${city.name}`,
+            source: data.source || city.officialAgency,
+            issuedAt: new Date().toISOString(),
+            severity: 'clear',
+            isTest: false,
+            countdownMinutes: 0,
+            hazardRadiusMeters: 0,
+            officialText: `No active official alerts returned by ${data.source || city.officialAgency} for ${city.name}.`,
+            verifiedSourceUrl: city.agencyUrl,
+          });
+          setLiveAlertStatus(`No active warnings (${data.source || city.officialAgency})`);
+        }
+      } else {
+        setLiveAlertStatus('Could not reach live agency feed');
+      }
+    } catch {
+      setLiveAlertStatus('Offline · showing cached warning');
+    } finally {
+      setLoadingLiveAlert(false);
+    }
+  }, [city]);
+
   useEffect(() => {
     fetchTelemetry();
     fetchShelters();
-  }, [fetchTelemetry, fetchShelters]);
+    if (feedMode === 'live') {
+      fetchLiveOfficialAlert();
+    }
+  }, [fetchTelemetry, fetchShelters, feedMode, fetchLiveOfficialAlert]);
 
   const translateAlertWithGemini = useCallback(
-    async (forceDemoFallback = false) => {
-      const fallback = buildDemoPlan(officialAlert, profile, language);
-      if (!geminiConfigured && !forceDemoFallback) {
+    async (forceCall = false) => {
+      const fallback = buildDemoPlan(activeAlert, profile, language);
+      if (!geminiConfigured && !forceCall) {
         setPlan(fallback);
         return;
       }
@@ -158,14 +262,43 @@ export function App() {
         const resp = await fetch('/api/translate-alert', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ alert: officialAlert, profile, language }),
+          body: JSON.stringify({
+            alert: activeAlert,
+            alertText: activeAlert.officialText,
+            title: activeAlert.title,
+            source: activeAlert.source,
+            issuedAt: activeAlert.issuedAt,
+            isTest: activeAlert.isTest,
+            household: {
+              city: profile.city,
+              age: profile.age,
+              livingAlone: profile.livingAlone,
+              mobilityLevel: profile.mobilityLevel,
+              medicalConditions: profile.medicalConditions,
+              mobilityNotes: profile.mobilityNotes,
+              hasPets: profile.hasPets,
+              members: profile.members.map((m) => ({
+                name: m.name,
+                role: m.role,
+                age: m.age,
+                note: m.note,
+              })),
+            },
+            language,
+          }),
         });
         const data = await resp.json();
         if (data.mode === 'live-gemini' && data.result) {
           setPlan({
-            ...data.result,
+            headline: data.result.headline || fallback.headline,
+            plainSummary: data.result.plainSummary || data.result.summary || fallback.plainSummary,
+            spokenScript: data.result.spokenScript || fallback.spokenScript,
+            steps: Array.isArray(data.result.steps) ? data.result.steps : fallback.steps,
             mode: 'live-gemini',
-            model: data.model || 'gemini-helium',
+            model: data.model || 'gemini-3.5-flash-lite',
+            latencyMs: data.latencyMs,
+            sourceAttribution: data.sourceAttribution,
+            grounded: Boolean(data.grounded),
           });
         } else {
           setPlan(fallback);
@@ -176,16 +309,16 @@ export function App() {
         setLoadingPlan(false);
       }
     },
-    [officialAlert, profile, language, geminiConfigured]
+    [activeAlert, profile, language, geminiConfigured]
   );
 
   useEffect(() => {
-    setPlan(buildDemoPlan(officialAlert, profile, language));
+    setPlan(buildDemoPlan(activeAlert, profile, language));
     setCheckedSteps({});
     if (geminiConfigured) {
       translateAlertWithGemini(true);
     }
-  }, [scenario, language, city.id, geminiConfigured]);
+  }, [activeAlert.id, language, city.id, geminiConfigured]);
 
   const copy = UI_COPY[language];
 
@@ -247,10 +380,7 @@ export function App() {
   };
 
   const handleSaveProfile = (updates: Partial<HouseholdProfile>, newLang: Language) => {
-    setProfile((p) => {
-      const merged = { ...p, ...updates };
-      return merged;
-    });
+    setProfile((p) => ({ ...p, ...updates }));
     setLanguage(newLang);
   };
 
@@ -275,36 +405,44 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090B] text-zinc-100">
-      {/* Unified Aceternity Dark Command Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/85 backdrop-blur-xl">
+    <div className="min-h-screen flex flex-col bg-[#09090B] text-[#FAFAFA]">
+      {/* Command Center Top Bar: Location + Status + Language + Household Profile */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/90 backdrop-blur-xl">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          {/* Brand */}
           <button
             onClick={() => setShowLanding(true)}
             className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
           >
             <img
               src="/logo.png"
-              alt="ClearAlert mark"
+              alt="ClearAlert"
               className="h-8 w-8 rounded-lg object-cover shrink-0 ring-1 ring-white/10"
             />
             <div className="min-w-0">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-semibold text-[15px] tracking-tight text-white">
+              <div className="flex items-center gap-2.5">
+                <span className="font-semibold text-[15px] tracking-[-0.02em] text-[#FAFAFA]">
                   ClearAlert
                 </span>
-                <span className="hidden sm:inline font-mono-data text-[11.5px] text-zinc-500">
+                <span className="hidden sm:inline font-mono-data text-[11.5px] text-[#71717A]">
                   {city.name}, {city.countryCode}
                 </span>
+                <span
+                  className={`hidden md:inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono-data text-[10.5px] ${
+                    isOnline
+                      ? 'border-[#2DD4BF]/25 bg-[#2DD4BF]/10 text-[#2DD4BF]'
+                      : 'border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#F59E0B]'
+                  }`}
+                >
+                  {isOnline ? <Wifi className="h-2.5 w-2.5" /> : <WifiOff className="h-2.5 w-2.5" />}
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
               </div>
-              <p className="hidden md:block text-[11.5px] text-zinc-500 truncate">
+              <p className="hidden md:block text-[11.5px] text-[#71717A] truncate">
                 {copy.tagline}
               </p>
             </div>
           </button>
 
-          {/* Right Controls */}
           <div className="flex items-center gap-2 shrink-0">
             <div
               className="inline-flex rounded-lg border border-white/[0.08] bg-[#111113] p-0.5"
@@ -317,8 +455,8 @@ export function App() {
                   onClick={() => setLanguage(l.code)}
                   className={`rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                     language === l.code
-                      ? 'bg-zinc-100 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-100'
+                      ? 'bg-[#FAFAFA] text-[#09090B]'
+                      : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
                   }`}
                 >
                   {l.code.toUpperCase()}
@@ -328,34 +466,45 @@ export function App() {
 
             <button
               onClick={() => setProfileOpen(true)}
-              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-zinc-200 hover:border-white/[0.18] hover:text-white cursor-pointer transition-colors"
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
             >
-              <Settings2 className="h-3.5 w-3.5 text-zinc-400" />
+              <Settings2 className="h-3.5 w-3.5 text-[#A1A1AA]" />
               <span className="hidden sm:inline">{copy.editProfile}</span>
               <span className="sm:hidden">{city.countryCode}</span>
             </button>
           </div>
         </div>
 
-        {/* Aceternity layoutId Moving Tabs */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-3 overflow-x-auto no-scrollbar">
-          <MovingTabs
-            items={navItems}
-            activeId={activeTab}
-            onChange={setActiveTab}
-            layoutId="ca-web-main-tab"
+        {/* Clean horizontal navigation tabs with subtle right scroll fade on mobile */}
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 pb-3">
+          <div className="overflow-x-auto no-scrollbar pr-6 sm:pr-0">
+            <MovingTabs
+              items={navItems}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              layoutId="ca-web-main-tab"
+            />
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-4 top-0 bottom-3 w-10 bg-gradient-to-l from-[#09090B] to-transparent sm:hidden"
           />
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-5 sm:py-6">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6">
         {activeTab === 'alert' && (
           <AlertCommandView
-            alert={officialAlert}
+            alert={activeAlert}
             plan={plan}
             city={city}
+            profile={profile}
             language={language}
+            feedMode={feedMode}
+            onFeedModeChange={setFeedMode}
+            liveAlertStatus={liveAlertStatus}
+            loadingLiveAlert={loadingLiveAlert}
+            onRefreshLiveAlert={fetchLiveOfficialAlert}
             scenario={scenario}
             onScenarioChange={setScenario}
             onRefreshGemini={() => translateAlertWithGemini(true)}
@@ -367,13 +516,15 @@ export function App() {
             onResetSteps={() => setCheckedSteps({})}
             onOpenMap={() => setActiveTab('map')}
             geminiConfigured={geminiConfigured}
+            isOnline={isOnline}
+            lastCachedAt={lastCachedAt}
           />
         )}
 
         {activeTab === 'map' && (
           <SafeMapView
             city={city}
-            alert={officialAlert}
+            alert={activeAlert}
             shelters={shelters}
             shelterSource={shelterSource}
             language={language}
@@ -420,15 +571,12 @@ export function App() {
         )}
       </main>
 
-      {/* Clean Minimal Footer */}
       <footer className="border-t border-white/[0.08] bg-[#09090B] py-5 mt-10">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-zinc-500">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#71717A]">
           <span>
-            <strong className="font-medium text-zinc-300">ClearAlert</strong> · Official warnings only · Test simulations clearly labeled
+            <strong className="font-medium text-[#A1A1AA]">ClearAlert</strong> · Official warnings only · Never replaces emergency responders
           </span>
-          <span>
-            NOAA NWS · DWD BrightSky · UN/EC GDACS · USGS · Open-Meteo · Google Maps
-          </span>
+          <span>NOAA NWS · DWD BrightSky · UN/EC GDACS · USGS · Open-Meteo · Google Maps</span>
         </div>
       </footer>
 
