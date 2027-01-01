@@ -7,6 +7,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { CityPreset } from '../lib/types';
+import { apiUrl } from '../lib/apiBase';
 import { SpotlightCard } from './ui/AceternityPrimitives';
 import { AnimatedWeatherIcon } from './ui/AnimatedWeatherIcon';
 import { ExposureGauge } from './ui/ExposureGauge';
@@ -59,7 +60,7 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
   useEffect(() => {
     let active = true;
     setNewsLoading(true);
-    fetch(`/api/news?city=${encodeURIComponent(city.name)}`)
+    fetch(apiUrl(`/api/news?city=${encodeURIComponent(city.name)}`))
       .then((r) => (r.ok ? r.json() : { articles: [] }))
       .then((d) => {
         if (active && Array.isArray(d.articles)) setNews(d.articles);
@@ -75,7 +76,7 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
     };
   }, [city.name]);
 
-  const weather = telemetry?.weather || {};
+  const weather = telemetry?.weather || null;
   const hydrology = telemetry?.hydrology || null;
   const hourly: any[] = Array.isArray(telemetry?.forecast?.hourly) ? telemetry.forecast.hourly : [];
   const daily: any[] = Array.isArray(telemetry?.forecast?.daily) ? telemetry.forecast.daily : [];
@@ -131,18 +132,18 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
           <div className="flex items-center justify-between gap-4">
             <div>
               <div className="text-[12.5px] font-medium text-zinc-400">
-                {city.name} · {weatherLabel(weather.weatherCode ?? 0)}
+                {city.name} · {weather ? weatherLabel(weather.weatherCode ?? 0) : 'Live weather unavailable'}
               </div>
               <div className="mt-1 flex items-baseline gap-3">
                 <span className="font-mono-data text-[48px] font-light leading-none tracking-[-0.04em] text-white">
-                  {fmt(weather.temperatureC, 1, '°C')}
+                  {weather ? fmt(weather.temperatureC, 1, '°C') : '—'}
                 </span>
                 <span className="text-[14px] text-zinc-400">
-                  Feels {fmt(weather.apparentC, 1, '°')}
+                  {weather ? `Feels ${fmt(weather.apparentC, 1, '°')}` : 'No live reading returned'}
                 </span>
               </div>
             </div>
-            <AnimatedWeatherIcon code={weather.weatherCode ?? 0} size={64} />
+            {weather && <AnimatedWeatherIcon code={weather.weatherCode ?? 0} size={64} />}
           </div>
 
           <div className="grid grid-cols-3 gap-4 border-t border-white/[0.08] pt-4">
@@ -150,10 +151,10 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
               <Wind className="h-4 w-4 text-zinc-400" />
               <div>
                 <div className="font-mono-data text-[14.5px] font-semibold text-white">
-                  {fmt(weather.windKmh, 0, ' km/h')}
+                  {weather ? fmt(weather.windKmh, 0, ' km/h') : 'Unavailable'}
                 </div>
                 <div className="text-[11.5px] text-zinc-500">
-                  Gusts {fmt(weather.gustsKmh, 0, ' km/h')}
+                  {weather ? `Gusts ${fmt(weather.gustsKmh, 0, ' km/h')}` : 'Wind'}
                 </div>
               </div>
             </div>
@@ -161,14 +162,14 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
               <Droplets className="h-4 w-4 text-blue-400" />
               <div>
                 <div className="font-mono-data text-[14.5px] font-semibold text-white">
-                  {typeof weather.humidityPct === 'number' ? `${Math.round(weather.humidityPct)}%` : 'n/a'}
+                  {weather && typeof weather.humidityPct === 'number' ? `${Math.round(weather.humidityPct)}%` : 'Unavailable'}
                 </div>
                 <div className="text-[11.5px] text-zinc-500">Humidity</div>
               </div>
             </div>
             <div>
               <div className="font-mono-data text-[14.5px] font-semibold text-white">
-                {hydrology ? fmt(hydrology.riverDischargeM3s, 2, ' m³/s') : fmt(weather.dailyRainMm, 1, ' mm')}
+                {hydrology ? fmt(hydrology.riverDischargeM3s, 2, ' m³/s') : weather ? fmt(weather.dailyRainMm, 1, ' mm') : 'Unavailable'}
               </div>
               <div className="text-[11.5px] text-zinc-500">
                 {hydrology ? `River (${fmt(hydrology.riverRatio, 2)}x)` : 'Daily rain'}

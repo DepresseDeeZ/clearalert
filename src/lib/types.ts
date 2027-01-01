@@ -51,13 +51,21 @@ export interface OfficialAlert {
   id: HazardScenarioId | string;
   title: string;
   source: string;
+  issuingAuthority?: string;
   issuedAt: string;
+  expiresAt?: string;
+  areaDesc?: string;
   severity: 'warning' | 'watch' | 'advisory' | 'clear';
   isTest: boolean;
   countdownMinutes: number;
   hazardRadiusMeters: number;
   officialText: string;
   verifiedSourceUrl: string;
+  geometry?: {
+    type: string;
+    coordinates: unknown;
+  } | null;
+  geometryPrecision?: 'official-polygon' | 'point-only';
 }
 
 export interface ActionStep {
@@ -74,13 +82,31 @@ export interface ActionStep {
 export interface ClearAlertPlan {
   headline: string;
   plainSummary: string;
+  whatIsHappening?: string;
+  whoMayBeAffected?: string;
   spokenScript: string;
   steps: ActionStep[];
+  whatNotToDo?: string[];
+  uncertainties?: string[];
+  missingInfo?: string[];
   mode: 'live-gemini' | 'demo';
   model: string;
   latencyMs?: number;
   sourceAttribution?: string;
   grounded?: boolean;
+  requestId?: string;
+}
+
+export interface GeminiEvidenceEntry {
+  id: string;
+  capability: 'translate-alert' | 'ask-alert' | 'tts' | 'analyze-hazard-photo' | 'audit-stock-photo';
+  trigger: string;
+  model: string;
+  status: 'success' | 'error' | 'refused' | 'unavailable';
+  latencyMs: number;
+  cached: boolean;
+  requestId?: string;
+  timestamp: string;
 }
 
 export interface AskAlertMessage {
@@ -140,11 +166,11 @@ export interface SupplyItem {
 }
 
 export interface LiveHazardTelemetry {
-  city: string;
-  lat: number;
-  lon: number;
+  city?: string;
+  lat?: number;
+  lon?: number;
   fetchedAt: string;
-  sources: { weather: string; seismic: string };
+  sources: { weather: string; flood?: string; seismic: string };
   weather: {
     temperatureC: number;
     apparentC: number;
@@ -154,9 +180,9 @@ export interface LiveHazardTelemetry {
     precipitationMm: number;
     dailyRainMm: number;
     dailyMaxTempC: number;
-    dailyMaxWindKmh: number;
+    dailyMaxWindKmh?: number;
     weatherCode?: number;
-  };
+  } | null;
   earthquakes: {
     id: string;
     mag: number;

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, Download, Minus, Plus } from 'lucide-react';
 import { HouseholdProfile, Language, PhotoAuditResult, SupplyItem } from '../lib/types';
 import { UI_COPY } from '../lib/i18n';
+import { apiUrl } from '../lib/apiBase';
 import { SpotlightCard } from './ui/AceternityPrimitives';
 
 interface SuppliesViewProps {
@@ -29,6 +30,7 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
   const [scanning, setScanning] = useState(false);
   const [auditResult, setAuditResult] = useState<PhotoAuditResult | null>(null);
   const [auditMode, setAuditMode] = useState<string>('');
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
 
   const totalHave = supplies.reduce((sum, s) => sum + Math.min(s.have, s.target), 0);
@@ -44,8 +46,10 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
   const runPhotoAudit = async (dataUrl: string, mimeType: string) => {
     setScanning(true);
     setApplied(false);
+    setAuditError(null);
+    setAuditResult(null);
     try {
-      const resp = await fetch('/api/audit-stock-photo', {
+      const resp = await fetch(apiUrl('/api/audit-stock-photo'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -56,7 +60,10 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
         }),
       });
       const data = await resp.json();
-      if (data.result) {
+      if (!resp.ok || !data.result) {
+        setAuditError(data.error || 'Photo check unavailable. No items were guessed.');
+        setAuditMode(resp.status === 503 ? 'Gemini not configured' : 'Error');
+      } else {
         setAuditResult({
           summary: data.result.summary,
           detected: data.result.detected || [],
@@ -65,11 +72,7 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
         setAuditMode(data.mode === 'live-gemini' ? `Gemini Vision (${data.model})` : 'Photo check');
       }
     } catch {
-      setAuditResult({
-        summary: 'Could not reach the photo check server right now. Update quantities directly below.',
-        detected: [],
-        recommendations: ['Check water (9 L per person), medicines, batteries, and documents.'],
-      });
+      setAuditError('Could not reach the photo check server right now. Update quantities manually below.');
       setAuditMode('Offline');
     } finally {
       setScanning(false);
@@ -226,6 +229,12 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
               alt="Uploaded supplies"
               className="h-44 w-full rounded-xl border border-white/[0.08] object-cover"
             />
+          )}
+
+          {auditError && (
+            <div className="rounded-xl border border-[#F59E0B]/25 bg-[#F59E0B]/10 p-3.5 text-[12.5px] text-[#F59E0B]">
+              {auditError}
+            </div>
           )}
 
           {auditResult && (

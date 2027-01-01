@@ -20,6 +20,7 @@ import {
 import {
   CheckInStatus,
   ClearAlertPlan,
+  GeminiEvidenceEntry,
   HazardScenarioId,
   HouseholdProfile,
   Language,
@@ -30,6 +31,7 @@ import {
   Shelter,
   SupplyItem,
 } from './lib/types';
+import { apiUrl } from './lib/apiBase';
 import { LANGUAGE_OPTIONS, UI_COPY } from './lib/i18n';
 import { AlertCommandView } from './components/AlertCommandView';
 import { SafeMapView } from './components/SafeMapView';
@@ -84,6 +86,16 @@ export function App() {
   );
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const [geminiConfigured, setGeminiConfigured] = useState(false);
+  const [geminiError, setGeminiError] = useState<string | null>(null);
+  const [geminiEvidence, setGeminiEvidence] = useState<GeminiEvidenceEntry[]>([]);
+  const [backendReachable, setBackendReachable] = useState<boolean>(true);
+
+  const recordEvidence = useCallback((entry: Omit<GeminiEvidenceEntry, 'id' | 'timestamp'>) => {
+    setGeminiEvidence((prev) => [
+      { ...entry, id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, timestamp: new Date().toISOString() },
+      ...prev,
+    ].slice(0, 15));
+  }, []);
 
   const [liveAlert, setLiveAlert] = useState<OfficialAlert | null>(null);
   const [liveAlertStatus, setLiveAlertStatus] = useState<string>('Ready to poll official feeds');
@@ -147,24 +159,35 @@ export function App() {
 
   // Check backend health / Gemini API availability
   useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setGeminiConfigured(Boolean(d.geminiConfigured)))
-      .catch(() => setGeminiConfigured(false));
+    fetch(apiUrl('/api/health'))
+      .then((r) => {
+        if (!r.ok) throw new Error('Backend unavailable');
+        return r.json();
+      })
+      .then((d) => {
+        setBackendReachable(true);
+        setGeminiConfigured(Boolean(d.geminiConfigured));
+      })
+      .catch(() => {
+        setBackendReachable(false);
+        setGeminiConfigured(false);
+      });
   }, []);
 
   const fetchTelemetry = useCallback(async () => {
     setLoadingTelemetry(true);
     try {
       const resp = await fetch(
-        `/api/live-hazards?lat=${city.lat}&lon=${city.lon}&city=${encodeURIComponent(city.name)}`
+        apiUrl(`/api/live-hazards?lat=${city.lat}&lon=${city.lon}&city=${encodeURIComponent(city.name)}`)
       );
       if (resp.ok) {
         const data = await resp.json();
         setTelemetry(data);
+      } else {
+        setTelemetry(null);
       }
     } catch {
-      // retain cached telemetry when offline
+      // keep previous telemetry cleanly marked stale
     } finally {
       setLoadingTelemetry(false);
     }
@@ -174,25 +197,29 @@ export function App() {
     setLoadingShelters(true);
     try {
       const resp = await fetch(
-        `/api/shelters?lat=${city.lat}&lon=${city.lon}&cityId=${city.id}`
+        apiUrl(`/api/shelters?lat=${city.lat}&lon=${city.lon}`)
       );
       if (resp.ok) {
         const data = await resp.json();
-        setShelters(data.shelters || []);
+        setShelters(Array.isArray(data.shelters) ? data.shelters : []);
         setShelterSource(data.source || 'Verified Directory');
+      } else {
+        setShelters([]);
+        setShelterSource('Unavailable (live lookup failed)');
       }
     } catch {
-      setShelterSource('Offline');
+      setShelters([]);
+      setShelterSource('Offline (no verified facility list)');
     } finally {
       setLoadingShelters(false);
     }
-  }, [city.lat, city.lon, city.id]);
+  }, [city.lat, city.lon]);
 
   const fetchLiveOfficialAlert = useCallback(async () => {
     setLoadingLiveAlert(true);
     try {
       const resp = await fetch(
-        `/api/official-alerts?lat=${city.lat}&lon=${city.lon}&city=${encodeURIComponent(city.name)}`
+        apiUrl(`/api/official-alerts?lat=${city.lat}&lon=${city.lon}&city=${encodeURIComponent(city.name)}`)
       );
       if (resp.ok) {
         const data = await resp.json();
@@ -206,15 +233,20 @@ export function App() {
               : 'watch';
           setLiveAlert({
             id: String(top.id || 'live-0'),
-            title: top.headline || top.event || `Official Alert: ${city.name}`,
-            source: data.source || city.officialAgency,
-            issuedAt: top.sent || new Date().toISOString(),
+            title: top.title || top.headline || top.headlineEn || top.event || `Official Alert: ${city.name}`,
+            source: top.source || data.source || city.officialAgency,
+            issuingAuthority: top.issuingAuthority || data.source || city.officialAgency,
+            issuedAt: top.sent || top.onset || new Date().toISOString(),
+            expiresAt: top.expires || undefined,
+            areaDesc: top.areaDesc || data.location || city.name,
             severity: sev,
             isTest: false,
             countdownMinutes: 60,
-            hazardRadiusMeters: 3000,
-            officialText: top.description || top.headline || 'Official advisory active.',
+            hazardRadiusMeters: 0,
+            officialText: top.description || top.descriptionEn || top.headline || 'Official advisory active.',
             verifiedSourceUrl: top.url || city.agencyUrl,
+            geometry: top.geometry || null,
+            geometryPrecision: top.geometryPrecision || 'point-only',
           });
           setLiveAlertStatus(`${alerts.length} live alert(s) from ${data.source || city.officialAgency}`);
         } else {
@@ -222,6 +254,7 @@ export function App() {
             id: 'clear',
             title: `All Clear: ${city.name}`,
             source: data.source || city.officialAgency,
+            issuingAuthority: data.source || city.officialAgency,
             issuedAt: new Date().toISOString(),
             severity: 'clear',
             isTest: false,
@@ -229,6 +262,8 @@ export function App() {
             hazardRadiusMeters: 0,
             officialText: `No active official alerts returned by ${data.source || city.officialAgency} for ${city.name}.`,
             verifiedSourceUrl: city.agencyUrl,
+            geometry: null,
+            geometryPrecision: 'point-only',
           });
           setLiveAlertStatus(`No active warnings (${data.source || city.officialAgency})`);
         }
@@ -253,13 +288,14 @@ export function App() {
   const translateAlertWithGemini = useCallback(
     async (forceCall = false) => {
       const fallback = buildDemoPlan(activeAlert, profile, language);
+      setGeminiError(null);
       if (!geminiConfigured && !forceCall) {
         setPlan(fallback);
         return;
       }
       setLoadingPlan(true);
       try {
-        const resp = await fetch('/api/translate-alert', {
+        const resp = await fetch(apiUrl('/api/translate-alert'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -288,28 +324,62 @@ export function App() {
           }),
         });
         const data = await resp.json();
-        if (data.mode === 'live-gemini' && data.result) {
+        if (resp.ok && data.mode === 'live-gemini' && data.result) {
           setPlan({
             headline: data.result.headline || fallback.headline,
             plainSummary: data.result.plainSummary || data.result.summary || fallback.plainSummary,
+            whatIsHappening: data.result.whatIsHappening,
+            whoMayBeAffected: data.result.whoMayBeAffected,
             spokenScript: data.result.spokenScript || fallback.spokenScript,
             steps: Array.isArray(data.result.steps) ? data.result.steps : fallback.steps,
+            whatNotToDo: data.result.whatNotToDo || [],
+            uncertainties: data.result.uncertainties || [],
+            missingInfo: data.result.missingInfo || [],
             mode: 'live-gemini',
             model: data.model || 'gemini-3.5-flash-lite',
             latencyMs: data.latencyMs,
             sourceAttribution: data.sourceAttribution,
             grounded: Boolean(data.grounded),
+            requestId: data.requestId,
+          });
+          recordEvidence({
+            capability: 'translate-alert',
+            trigger: forceCall ? 'Manual re-translate' : 'Alert load',
+            model: data.model || 'gemini-3.5-flash-lite',
+            status: 'success',
+            latencyMs: Number(data.latencyMs || 0),
+            cached: false,
+            requestId: data.requestId,
           });
         } else {
           setPlan(fallback);
+          setGeminiError(data.error || 'Gemini explanation failed.');
+          recordEvidence({
+            capability: 'translate-alert',
+            trigger: forceCall ? 'Manual re-translate' : 'Alert load',
+            model: data.model || 'gemini-3.5-flash-lite',
+            status: resp.status === 503 ? 'unavailable' : 'error',
+            latencyMs: Number(data.latencyMs || 0),
+            cached: false,
+            requestId: data.requestId,
+          });
         }
       } catch {
         setPlan(fallback);
+        setGeminiError('Backend API is unreachable.');
+        recordEvidence({
+          capability: 'translate-alert',
+          trigger: forceCall ? 'Manual re-translate' : 'Alert load',
+          model: 'gemini-3.5-flash-lite',
+          status: 'error',
+          latencyMs: 0,
+          cached: false,
+        });
       } finally {
         setLoadingPlan(false);
       }
     },
-    [activeAlert, profile, language, geminiConfigured]
+    [activeAlert, profile, language, geminiConfigured, recordEvidence]
   );
 
   useEffect(() => {
@@ -397,9 +467,9 @@ export function App() {
     return (
       <LandingPage
         onLaunchApp={() => setShowLanding(false)}
-        liveTemp={telemetry?.weather.temperatureC}
-        liveWind={telemetry?.weather.windKmh}
-        liveRain={telemetry?.weather.dailyRainMm}
+        liveTemp={telemetry?.weather?.temperatureC}
+        liveWind={telemetry?.weather?.windKmh}
+        liveRain={telemetry?.weather?.dailyRainMm}
       />
     );
   }
@@ -493,6 +563,14 @@ export function App() {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6">
+        {!backendReachable && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-4 py-2.5 text-[12.5px] text-[#F59E0B]"
+          >
+            Backend API is currently unreachable. Showing cached/local deterministic content — live Gemini and real-time alert polling require the hosted server (`VITE_API_BASE`).
+          </div>
+        )}
         {activeTab === 'alert' && (
           <AlertCommandView
             alert={activeAlert}
@@ -516,6 +594,9 @@ export function App() {
             onResetSteps={() => setCheckedSteps({})}
             onOpenMap={() => setActiveTab('map')}
             geminiConfigured={geminiConfigured}
+            geminiError={geminiError}
+            geminiEvidence={geminiEvidence}
+            onRecordEvidence={recordEvidence}
             isOnline={isOnline}
             lastCachedAt={lastCachedAt}
           />

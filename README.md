@@ -17,8 +17,8 @@ Built for the **Gemini New Year Hackathon** (Cerebral Valley & Google DeepMind).
 - **Sub-3-Second Gemini Translation (`gemini-3.5-flash-lite`)**
   - Converts official warning text into clear, household-specific action steps using `thinking_level: "minimal"` (~2.3 s response time).
   - Verbatim official alert text stays one tap away beside every translated plan.
-- **Live Gemini Voice Readout (`gemini-3.8-flash-tts`)**
-  - Speaks calm directions in English, Hindi, and German on `v1beta`, with automatic browser speech fallback when offline.
+- **Live Gemini Voice Readout (`gemini-3.8-flash-lite-tts`, fallback `gemini-3.8-flash-tts`, voice `Kore`)**
+  - Speaks calm directions in English, Hindi, and German on `v1beta` using `speech_metadata` clarity annotations, with honest status reporting and browser speech fallback when unavailable.
 - **Safe Map & Shelter Routing**
   - Displays nearby hospitals, fire stations, and shelters via **Google Maps Places API** (OpenStreetMap Overpass fallback).
   - Dark monochrome Leaflet tiles with hazard perimeter rings and direct turn-by-turn directions.

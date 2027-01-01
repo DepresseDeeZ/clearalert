@@ -24,6 +24,7 @@ import {
   AskAlertMessage,
   CityPreset,
   ClearAlertPlan,
+  GeminiEvidenceEntry,
   HazardPhotoResult,
   HazardScenarioId,
   HouseholdProfile,
@@ -31,6 +32,7 @@ import {
   OfficialAlert,
   PiRelayStatus,
 } from '../lib/types';
+import { apiUrl } from '../lib/apiBase';
 import { LANGUAGE_OPTIONS, UI_COPY } from '../lib/i18n';
 import {
   GlareCard,
@@ -60,6 +62,9 @@ interface AlertCommandViewProps {
   onResetSteps: () => void;
   onOpenMap: () => void;
   geminiConfigured: boolean;
+  geminiError?: string | null;
+  geminiEvidence?: GeminiEvidenceEntry[];
+  onRecordEvidence?: (entry: Omit<GeminiEvidenceEntry, 'id' | 'timestamp'>) => void;
   isOnline: boolean;
   lastCachedAt: string | null;
 }
@@ -101,6 +106,9 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   onResetSteps,
   onOpenMap,
   geminiConfigured,
+  geminiError = null,
+  geminiEvidence = [],
+  onRecordEvidence,
   isOnline,
   lastCachedAt,
 }) => {
@@ -108,8 +116,11 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(alert.countdownMinutes * 60);
   const [speaking, setSpeaking] = useState(false);
   const [ttsCached, setTtsCached] = useState(false);
+  const [ttsLoading, setTtsLoading] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
   const [ttsSourceLabel, setTtsSourceLabel] = useState<string>('Gemini TTS ready');
   const [expandedWhy, setExpandedWhy] = useState<Record<string, boolean>>({});
+  const [showEvidence, setShowEvidence] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
   const cacheKey = `${language}:${plan.spokenScript}`;
@@ -134,12 +145,12 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
     setTtsCached(ttsCacheRef.current.has(cacheKey));
     if (!plan.spokenScript || ttsCacheRef.current.has(cacheKey)) return;
     let cancelled = false;
-    fetch('/api/tts', {
+    fetch(apiUrl('/api/tts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: plan.spokenScript, language }),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => r.json())
       .then((data) => {
         if (!cancelled && data?.mode === 'live-tts' && data?.audioBase64) {
           ttsCacheRef.current.set(
@@ -147,11 +158,12 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`
           );
           setTtsCached(true);
+          setTtsError(null);
           setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
         }
       })
       .catch(() => {
-        // silent fallback on click
+        // silent background prefetch fallback on click
       });
     return () => {
       cancelled = true;
@@ -161,7 +173,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   // Fetch honest Raspberry Pi local relay preview contract
   useEffect(() => {
     fetch(
-      `/api/pi-relay-status?city=${encodeURIComponent(city.name)}&lang=${language}&severity=${alert.severity}`
+      apiUrl(`/api/pi-relay-status?city=${encodeURIComponent(city.name)}&lang=${language}&severity=${alert.severity}`)
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -238,6 +250,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       stopSpeech();
       return;
     }
+    setTtsError(null);
     setSpeaking(true);
     const cachedSrc = ttsCacheRef.current.get(cacheKey);
     if (cachedSrc) {
@@ -247,34 +260,64 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         audio.onended = () => setSpeaking(false);
         audio.onerror = () => setSpeaking(false);
         await audio.play();
+        onRecordEvidence?.({
+          capability: 'tts',
+          trigger: 'Listen button',
+          model: 'gemini-3.8-flash-lite-tts',
+          status: 'success',
+          latencyMs: 0,
+          cached: true,
+        });
         return;
       } catch {
         // fallback below
       }
     }
+    setTtsLoading(true);
     try {
-      const resp = await fetch('/api/tts', {
+      const resp = await fetch(apiUrl('/api/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: plan.spokenScript, language }),
       });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data.mode === 'live-tts' && data.audioBase64) {
-          const src = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
-          ttsCacheRef.current.set(cacheKey, src);
-          setTtsCached(true);
-          setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
-          const audio = new Audio(src);
-          audioRef.current = audio;
-          audio.onended = () => setSpeaking(false);
-          audio.onerror = () => setSpeaking(false);
-          await audio.play();
-          return;
-        }
+      const data = await resp.json();
+      setTtsLoading(false);
+      if (resp.ok && data.mode === 'live-tts' && data.audioBase64) {
+        const src = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
+        ttsCacheRef.current.set(cacheKey, src);
+        setTtsCached(true);
+        setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
+        onRecordEvidence?.({
+          capability: 'tts',
+          trigger: 'Listen button',
+          model: data.model || 'gemini-3.8-flash-lite-tts',
+          status: 'success',
+          latencyMs: Number(data.latencyMs || 0),
+          cached: Boolean(data.cached),
+          requestId: data.requestId,
+        });
+        const audio = new Audio(src);
+        audioRef.current = audio;
+        audio.onended = () => setSpeaking(false);
+        audio.onerror = () => setSpeaking(false);
+        await audio.play();
+        return;
       }
+      setTtsError(data.reason || 'Gemini voice unavailable; using browser speech fallback.');
+      setTtsSourceLabel('Browser speech fallback');
+      onRecordEvidence?.({
+        capability: 'tts',
+        trigger: 'Listen button',
+        model: 'gemini-3.8-flash-lite-tts',
+        status: 'unavailable',
+        latencyMs: 0,
+        cached: false,
+        requestId: data.requestId,
+      });
     } catch {
-      // fall through to browser voice
+      setTtsLoading(false);
+      setTtsError('Could not reach voice server; using browser speech fallback.');
+      setTtsSourceLabel('Browser speech fallback');
     }
     if ('speechSynthesis' in window) {
       const utterance = new SpeechSynthesisUtterance(plan.spokenScript);
@@ -295,7 +338,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
     setAsking(true);
     setQuestion('');
     try {
-      const resp = await fetch('/api/ask-alert', {
+      const resp = await fetch(apiUrl('/api/ask-alert'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -323,7 +366,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         {
           id: `q-${Date.now()}`,
           question: q,
-          answer: data.answer || 'No answer returned.',
+          answer: data.answer || data.error || 'No answer returned.',
           grounded: Boolean(data.grounded),
           refused: Boolean(data.refused || !data.grounded),
           quote: data.quote,
@@ -334,6 +377,15 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         },
         ...prev,
       ]);
+      onRecordEvidence?.({
+        capability: 'ask-alert',
+        trigger: 'Ask Q&A',
+        model: data.model || 'gemini-3.5-flash-lite',
+        status: !resp.ok ? 'error' : data.refused || !data.grounded ? 'refused' : 'success',
+        latencyMs: Number(data.latencyMs || 0),
+        cached: false,
+        requestId: data.requestId,
+      });
     } catch {
       setAskHistory((prev) => [
         {
@@ -362,7 +414,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       setPhotoPreview(dataUrl);
       setPhotoLoading(true);
       try {
-        const resp = await fetch('/api/analyze-hazard-photo', {
+        const resp = await fetch(apiUrl('/api/analyze-hazard-photo'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -377,12 +429,30 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         const data = await resp.json();
         if (!resp.ok || !data.result) {
           setPhotoError(data.error || 'Could not analyze scene photo.');
+          onRecordEvidence?.({
+            capability: 'analyze-hazard-photo',
+            trigger: 'Hazard photo upload',
+            model: data.model || 'gemini-3.5-flash-lite',
+            status: resp.status === 503 ? 'unavailable' : 'error',
+            latencyMs: Number(data.latencyMs || 0),
+            cached: false,
+            requestId: data.requestId,
+          });
         } else {
           setPhotoResult({
             ...data.result,
             latencyMs: data.latencyMs,
             model: data.model,
             grounded: Boolean(data.grounded),
+          });
+          onRecordEvidence?.({
+            capability: 'analyze-hazard-photo',
+            trigger: 'Hazard photo upload',
+            model: data.model || 'gemini-3.5-flash-lite',
+            status: 'success',
+            latencyMs: Number(data.latencyMs || 0),
+            cached: false,
+            requestId: data.requestId,
           });
         }
       } catch {
@@ -410,6 +480,34 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Unmistakable DEMO DATA banner when simulating */}
+      {alert.isTest && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-2.5 text-center font-mono-data text-[12px] font-semibold tracking-[0.04em] text-[#F59E0B]"
+        >
+          DEMO DATA — NOT AN OFFICIAL EMERGENCY WARNING
+        </div>
+      )}
+
+      {/* Honest Gemini error banner with Retry */}
+      {geminiError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-[13px] text-[#FCA5A5]"
+        >
+          <span>{geminiError} Showing local deterministic fallback guidance below — not live Gemini output.</span>
+          <button
+            type="button"
+            onClick={onRefreshGemini}
+            className="rounded-lg border border-[#EF4444]/40 bg-[#161618] px-3 py-1.5 text-[12px] font-medium text-[#FAFAFA] hover:bg-[#1C1C1F] cursor-pointer"
+          >
+            Retry Gemini
+          </button>
+        </div>
+      )}
+
       {/* Judge Demo Mode Bar: Live Official Feed vs Test Simulation */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -562,7 +660,9 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleSpeech}
-                  className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold transition-colors cursor-pointer ${
+                  disabled={ttsLoading}
+                  aria-label={speaking ? copy.stopBtn : copy.speakBtn}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-[13.5px] font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                     speaking
                       ? 'bg-[#EF4444] text-white hover:bg-[#DC2626]'
                       : 'bg-[#FAFAFA] text-[#09090B] hover:bg-white'
@@ -573,18 +673,23 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                   ) : (
                     <Volume2 className="h-4 w-4" />
                   )}
-                  <span>{speaking ? copy.stopBtn : copy.speakBtn}</span>
+                  <span>{ttsLoading ? 'Generating audio...' : speaking ? copy.stopBtn : copy.speakBtn}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenMap}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.12] bg-[#161618] px-4 text-[13.5px] font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.22] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.12] bg-[#161618] px-4 text-[13.5px] font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.22] cursor-pointer"
                 >
                   <MapPin className="h-4 w-4 text-[#A1A1AA]" />
                   {copy.tabs.map}
                 </button>
               </div>
+              {ttsError && (
+                <p role="status" className="text-[12px] text-[#F59E0B]">
+                  {ttsError}
+                </p>
+              )}
             </div>
 
             {/* Action Window */}
@@ -819,6 +924,42 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         </div>
       </div>
 
+      {/* Structured Safety Completeness (What Not To Do, Uncertainties, Missing Info) */}
+      {(plan.whatNotToDo?.length || plan.uncertainties?.length || plan.missingInfo?.length) ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {plan.whatNotToDo && plan.whatNotToDo.length > 0 && (
+            <GlareCard className="p-5 space-y-2">
+              <div className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.06em] text-[#EF4444]">
+                What not to do
+              </div>
+              <ul className="space-y-1.5 text-[13px] text-[#E4E4E7] list-disc pl-4">
+                {plan.whatNotToDo.map((x, i) => <li key={i}>{x}</li>)}
+              </ul>
+            </GlareCard>
+          )}
+          {plan.uncertainties && plan.uncertainties.length > 0 && (
+            <GlareCard className="p-5 space-y-2">
+              <div className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.06em] text-[#F59E0B]">
+                Uncertainties
+              </div>
+              <ul className="space-y-1.5 text-[13px] text-[#A1A1AA] list-disc pl-4">
+                {plan.uncertainties.map((x, i) => <li key={i}>{x}</li>)}
+              </ul>
+            </GlareCard>
+          )}
+          {plan.missingInfo && plan.missingInfo.length > 0 && (
+            <GlareCard className="p-5 space-y-2">
+              <div className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.06em] text-[#818CF8]">
+                Not stated in alert
+              </div>
+              <ul className="space-y-1.5 text-[13px] text-[#A1A1AA] list-disc pl-4">
+                {plan.missingInfo.map((x, i) => <li key={i}>{x}</li>)}
+              </ul>
+            </GlareCard>
+          )}
+        </div>
+      ) : null}
+
       {/* Deep Hackathon Feature Row: Grounded Q&A + Multimodal Scene Photo Analysis */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Conversational "Ask About This Alert" */}
@@ -1015,14 +1156,70 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowPiPayload((v) => !v)}
-            className="inline-flex h-8.5 items-center gap-1.5 self-start rounded-lg border border-white/[0.10] bg-[#161618] px-3 text-[12px] font-medium text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer md:self-auto"
-          >
-            {showPiPayload ? 'Hide Pi relay payload' : 'Inspect Pi relay payload'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowEvidence((v) => !v)}
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-[#818CF8]/25 bg-[#818CF8]/10 px-3 text-[12px] font-medium text-[#C7D2FE] hover:bg-[#818CF8]/15 cursor-pointer"
+            >
+              {showEvidence ? 'Hide Gemini evidence' : `Gemini evidence (${geminiEvidence.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPiPayload((v) => !v)}
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.10] bg-[#161618] px-3 text-[12px] font-medium text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer"
+            >
+              {showPiPayload ? 'Hide Pi relay payload' : 'Inspect Pi relay payload'}
+            </button>
+          </div>
         </div>
+
+        {showEvidence && (
+          <div className="mt-4 rounded-xl border border-[#818CF8]/20 bg-[#09090B] p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="font-medium text-[#FAFAFA]">
+                Live Gemini API execution log (no secrets or PII logged)
+              </span>
+              <span className="font-mono-data text-[11px] text-[#818CF8]">
+                gemini-3.5-flash-lite · gemini-3.8-flash-lite-tts (Kore)
+              </span>
+            </div>
+            {geminiEvidence.length === 0 ? (
+              <p className="text-[12px] text-[#71717A]">
+                Trigger Re-run with Gemini, Ask about this alert, Listen, or Photo Check to record live call telemetry.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left font-mono-data text-[11.5px]">
+                  <thead className="border-b border-white/[0.08] text-[#71717A]">
+                    <tr>
+                      <th className="py-1.5 pr-3">Capability</th>
+                      <th className="py-1.5 pr-3">Model</th>
+                      <th className="py-1.5 pr-3">Status</th>
+                      <th className="py-1.5 pr-3">Latency</th>
+                      <th className="py-1.5 pr-3">Cached</th>
+                      <th className="py-1.5">Request ID</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06] text-[#A1A1AA]">
+                    {geminiEvidence.slice(0, 8).map((ev) => (
+                      <tr key={ev.id}>
+                        <td className="py-1.5 pr-3 text-[#FAFAFA]">{ev.capability}</td>
+                        <td className="py-1.5 pr-3">{ev.model}</td>
+                        <td className={`py-1.5 pr-3 ${ev.status === 'success' ? 'text-[#2DD4BF]' : ev.status === 'refused' ? 'text-[#F59E0B]' : 'text-[#EF4444]'}`}>
+                          {ev.status}
+                        </td>
+                        <td className="py-1.5 pr-3">{ev.latencyMs} ms</td>
+                        <td className="py-1.5 pr-3">{ev.cached ? 'yes' : 'no'}</td>
+                        <td className="py-1.5 text-[#71717A]">{ev.requestId ? ev.requestId.slice(0, 12) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         {showPiPayload && piRelay && (
           <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#09090B] p-4 space-y-2">
