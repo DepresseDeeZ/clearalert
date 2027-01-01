@@ -102,7 +102,7 @@ export const UI_COPY: Record<
     allClearTitle: 'अभी कोई सक्रिय सरकारी आपात चेतावनी नहीं है।',
   },
   de: {
-    tagline: 'Amtliche Warnungen – ruhig und klar für Ihren Haushalt übersetzt.',
+    tagline: 'Amtliche Warnungen, ruhig und klar für Ihren Haushalt übersetzt.',
     tabs: {
       alert: 'Warnung',
       map: 'Schutzkarte',

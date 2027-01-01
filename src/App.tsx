@@ -222,7 +222,7 @@ export function App() {
           setFamilySyncStatus(
             data.updatedAt
               ? `Room updated ${new Date(data.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-              : 'Connected (empty room — tap Safe/Need help to publish)'
+              : 'Connected (empty room: tap Safe or Need help to publish)'
           );
           return;
         }
@@ -706,7 +706,7 @@ export function App() {
             role="status"
             className="mb-4 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-4 py-2.5 text-[12.5px] text-[#F59E0B]"
           >
-            Backend API is currently unreachable. Showing cached/local deterministic content — live Gemini and real-time alert polling require the hosted server (`VITE_API_BASE`).
+            Backend API is currently unreachable. Showing cached local content. Live Gemini and real-time alert polling require the hosted server (`VITE_API_BASE`).
           </div>
         )}
         {activeTab === 'alert' && (

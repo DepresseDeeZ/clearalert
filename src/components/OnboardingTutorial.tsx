@@ -28,7 +28,7 @@ const STEPS = [
   {
     icon: <Activity className="h-5 w-5 text-[#2DD4BF]" />,
     eyebrow: 'Step 4 of 4 · Understanding telemetry',
-    title: 'Sensors summarize conditions — never predict disasters',
+    title: 'Sensors summarize current conditions without predicting disasters',
     body: 'Open Weather & News to see Open-Meteo temperature, gusts, river discharge ratios, 7-day forecasts, and USGS earthquakes. Expand "What these metrics mean" anytime for plain-language explanations.',
   },
 ];

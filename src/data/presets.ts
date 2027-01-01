@@ -210,7 +210,7 @@ export function buildDemoPlan(
         ],
       },
       de: {
-        headline: 'Alles ruhig – guter Moment für einen kurzen Vorsorge-Check.',
+        headline: 'Alles ruhig. Ein guter Moment für einen kurzen Vorsorge-Check.',
         plainSummary: 'Für Ihre Region liegen derzeit keine aktiven amtlichen Warnungen vor. Prüfen Sie einmal im Monat Ihren Notvorrat.',
         spokenScript: `Entwarnung für ${profile.city}. Derzeit gibt es keine aktiven Notfallwarnungen. Prüfen Sie bei Gelegenheit Ihren Wasservorrat und wichtige Medikamente.`,
         mode: 'demo',
@@ -299,7 +299,7 @@ export function buildDemoPlan(
       },
       de: {
         headline: 'Zwischen 11 und 17 Uhr drinnen bleiben und regelmäßig trinken.',
-        plainSummary: `TESTSIMULATION: Für ${profile.city} ist extreme Hitze angekündigt. Ältere Menschen, Kinder und Haustiere trocknen schnell aus – Räume abdunkeln und stündlich Wasser trinken.`,
+        plainSummary: `TESTSIMULATION: Für ${profile.city} ist extreme Hitze angekündigt. Ältere Menschen, Kinder und Haustiere trocknen schnell aus. Räume abdunkeln und stündlich Wasser trinken.`,
         spokenScript: `Test-Hitzewarnung für ${profile.city}. Meiden Sie die Mittagssonne, trinken Sie regelmäßig Wasser und schauen Sie alle zwei Stunden nach älteren Angehörigen.`,
         mode: 'demo',
         model: 'local-deterministic-engine',
@@ -429,7 +429,7 @@ export function buildDemoPlan(
           id: 'f3',
           title: hasElderly ? 'Mobilitätseingeschränkte früh begleiten' : 'Treffpunkt bestätigen',
           detail: hasElderly
-            ? 'Nicht warten, bis Wasser auf der Straße steht – Oma rechtzeitig nach oben bringen oder Schutzort öffnen.'
+            ? 'Nicht warten, bis Wasser auf der Straße steht: Oma rechtzeitig nach oben bringen oder Schutzort öffnen.'
             : 'Alle Familienmitglieder sollen kurz „Ich bin sicher“ antippen.',
           priority: 'soon',
           forWho: hasElderly ? 'Ältere Person' : 'Familie',

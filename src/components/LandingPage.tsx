@@ -111,7 +111,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Aceternity UI: Background Beams + Dot Pattern (pure CSS, zero flicker) */}
       <SubtleDotBeams />
 
-      {/* Aceternity UI: Resizable Navbar — Logo + 3 links + primary CTA */}
+      {/* Aceternity UI: Resizable Navbar: Logo + 3 links + primary CTA */}
       <ResizableNavbar
         logo={
           <div className="flex items-center gap-2.5">
@@ -186,7 +186,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </motion.div>
 
-          {/* Aceternity UI: GlareCard / Card Spotlight — Operational Live Alert Preview */}
+          {/* Aceternity UI: GlareCard / Card Spotlight: Operational Live Alert Preview */}
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -272,12 +272,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               System architecture
             </p>
             <h2 className="mt-2.5 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
-              Built for clarity under stress, not spectacle.
+              Clear instructions when every minute counts.
             </h2>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-6">
-            {/* Large Primary Bento — Deep Grounding & Household Engine */}
+            {/* Large Primary Bento: Deep Grounding & Household Engine */}
             <GlareCard className="p-6 md:col-span-4 flex flex-col justify-between min-h-[220px]">
               <div>
                 <div className="flex items-center justify-between gap-2">

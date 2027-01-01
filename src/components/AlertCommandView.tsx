@@ -487,7 +487,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
           aria-live="polite"
           className="rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-2.5 text-center font-mono-data text-[12px] font-semibold tracking-[0.04em] text-[#F59E0B]"
         >
-          DEMO DATA — NOT AN OFFICIAL EMERGENCY WARNING
+          DEMO DATA: NOT AN OFFICIAL EMERGENCY WARNING
         </div>
       )}
 
@@ -497,7 +497,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-[13px] text-[#FCA5A5]"
         >
-          <span>{geminiError} Showing local deterministic fallback guidance below — not live Gemini output.</span>
+          <span>{geminiError} Showing local fallback guidance below instead of live Gemini output.</span>
           <button
             type="button"
             onClick={onRefreshGemini}
@@ -1232,7 +1232,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                         </td>
                         <td className="py-1.5 pr-3">{ev.latencyMs} ms</td>
                         <td className="py-1.5 pr-3">{ev.cached ? 'yes' : 'no'}</td>
-                        <td className="py-1.5 text-[#71717A]">{ev.requestId ? ev.requestId.slice(0, 12) : '—'}</td>
+                        <td className="py-1.5 text-[#71717A]">{ev.requestId ? ev.requestId.slice(0, 12) : '--'}</td>
                       </tr>
                     ))}
                   </tbody>

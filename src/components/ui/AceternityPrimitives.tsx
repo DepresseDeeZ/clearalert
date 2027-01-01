@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Pure CSS Spotlight beam (zero heavy SVG feGaussianBlur filter — eliminates
+ * Pure CSS Spotlight beam (zero heavy SVG feGaussianBlur filter: eliminates
  * flickering and GPU stutter on mobile and mid-range laptops).
  */
 export const Spotlight: React.FC<{ className?: string }> = ({ className = '' }) => (

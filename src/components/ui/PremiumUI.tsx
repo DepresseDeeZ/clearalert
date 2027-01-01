@@ -4,7 +4,7 @@ import { ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
 
 /**
  * ResizableNavbar
- * Mirrors: Aceternity UI — Resizable Navbar
+ * Mirrors: Aceternity UI: Resizable Navbar
  * Source: https://ui.aceternity.com/components/resizable-navbar
  *
  * Starts spacious across the full container and gently compresses into a refined
@@ -53,7 +53,7 @@ export const ResizableNavbar: React.FC<{
 
 /**
  * SubtleDotBeams
- * Mirrors: Aceternity UI — Background Beams + Dot Pattern
+ * Mirrors: Aceternity UI: Background Beams + Dot Pattern
  * Source: https://ui.aceternity.com/components/background-beams
  *
  * Pure CSS dot matrix with faint vertical light paths and a controlled zenith sheen.
@@ -100,7 +100,7 @@ export const SubtleDotBeams: React.FC = () => (
 
 /**
  * GlareCard
- * Mirrors: Aceternity UI — Glare Card / Card Spotlight & Magic UI — Magic Card
+ * Mirrors: Aceternity UI: Glare Card / Card Spotlight & Magic UI: Magic Card
  * Sources:
  * - https://ui.aceternity.com/components/glare-card
  * - https://ui.aceternity.com/components/card-spotlight
@@ -136,7 +136,7 @@ export const GlareCard: React.FC<{
 
 /**
  * ShimmerButton
- * Mirrors: Magic UI — Shimmer Button
+ * Mirrors: Magic UI: Shimmer Button
  * Source: https://magicui.design/docs/components/shimmer-button
  *
  * Calm, authoritative primary action with one restrained light sweep.
@@ -172,7 +172,7 @@ export const ShimmerButton: React.FC<
 
 /**
  * TracingBeamSteps
- * Mirrors: Aceternity UI — Tracing Beam
+ * Mirrors: Aceternity UI: Tracing Beam
  * Source: https://ui.aceternity.com/components/tracing-beam
  *
  * Calm sequential numbered vertical rail connecting ClearAlert's 4-step workflow.
@@ -215,7 +215,7 @@ export const TracingBeamSteps: React.FC<{
 
 /**
  * BorderBeamContainer
- * Mirrors: Magic UI — Border Beam
+ * Mirrors: Magic UI: Border Beam
  * Source: https://magicui.design/docs/components/border-beam
  *
  * Subtle animated 1px hairline border around the final call-to-action panel.
@@ -230,7 +230,7 @@ export const BorderBeamContainer: React.FC<{
 );
 
 /**
- * StatusBadge — Semantic SAFE / WARNING / EMERGENCY badge (shadcn-style restraint).
+ * StatusBadge: Semantic SAFE / WARNING / EMERGENCY badge (shadcn-style restraint).
  */
 export const StatusBadge: React.FC<{
   level: 'safe' | 'warning' | 'emergency';
@@ -265,7 +265,7 @@ export const StatusBadge: React.FC<{
 };
 
 /**
- * GroundedBadge — Restrained #818CF8 Gemini attribution badge.
+ * GroundedBadge: Restrained #818CF8 Gemini attribution badge.
  */
 export const GroundedBadge: React.FC<{ label?: string; latencyMs?: number }> = ({
   label = 'Grounded',
@@ -281,7 +281,7 @@ export const GroundedBadge: React.FC<{ label?: string; latencyMs?: number }> = (
 );
 
 /**
- * RefusedBadge — Transparent indicator when ClearAlert refuses out-of-scope speculation.
+ * RefusedBadge: Transparent indicator when ClearAlert refuses out-of-scope speculation.
  */
 export const RefusedBadge: React.FC<{ label?: string; latencyMs?: number }> = ({
   label = 'Refused · outside official alert',

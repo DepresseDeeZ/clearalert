@@ -37,7 +37,7 @@
   --accent-urgent-bg: rgba(239, 68, 68, 0.10);
   --accent-urgent-border: rgba(239, 68, 68, 0.26);
 
-  /* Gemini / AI Accent — used sparingly for Grounded badges & attribution */
+  /* Gemini / AI Accent: used sparingly for Grounded badges & attribution */
   --accent-ai: #818CF8;
   --accent-ai-bg: rgba(129, 140, 248, 0.10);
   --accent-ai-border: rgba(129, 140, 248, 0.26);
@@ -78,7 +78,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Grounded Surface Cards — strict hairline border, never floating neon */
+/* Grounded Surface Cards: strict hairline border, never floating neon */
 .surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
