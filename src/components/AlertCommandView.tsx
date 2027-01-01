@@ -108,6 +108,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(alert.countdownMinutes * 60);
   const [speaking, setSpeaking] = useState(false);
   const [ttsCached, setTtsCached] = useState(false);
+  const [ttsSourceLabel, setTtsSourceLabel] = useState<string>('Gemini TTS ready');
   const [expandedWhy, setExpandedWhy] = useState<Record<string, boolean>>({});
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
@@ -146,6 +147,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`
           );
           setTtsCached(true);
+          setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
         }
       })
       .catch(() => {
@@ -262,6 +264,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
           const src = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
           ttsCacheRef.current.set(cacheKey, src);
           setTtsCached(true);
+          setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
           const audio = new Audio(src);
           audioRef.current = audio;
           audio.onended = () => setSpeaking(false);
@@ -607,7 +610,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                 {completedCount}/{plan.steps.length} steps complete
               </div>
               <div className="mt-1 font-mono-data text-[11px] text-[#71717A]">
-                {ttsCached ? 'Voice audio cached' : 'Voice ready'}
+                {ttsCached ? `${ttsSourceLabel} (cached)` : ttsSourceLabel}
               </div>
             </div>
           </div>
