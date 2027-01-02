@@ -1,28 +1,34 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import NumberFlow from '@number-flow/react';
 import {
   ArrowRight,
-  Camera,
-  Check,
-  Cpu,
+  Compass,
+  Globe,
+  Layers,
   MapPin,
-  MessageSquare,
-  Phone,
   ShieldCheck,
-  Users,
+  Smartphone,
   Volume2,
   WifiOff,
 } from 'lucide-react';
 import {
+  BeaconPose,
+  intensityToPose,
+  poseToIntensity,
+  severityColorOklab,
+} from '../lib/colorTheme';
+import { LANGUAGES } from '../lib/languages';
+import {
   BorderBeamContainer,
-  GlareCard,
-  GroundedBadge,
-  ResizableNavbar,
   ShimmerButton,
-  StatusBadge,
   SubtleDotBeams,
   TracingBeamSteps,
 } from './ui/PremiumUI';
+import { ThreeGlassBeacon } from './ui/ThreeGlassBeacon';
+import { DampedRadialDial } from './ui/DampedRadialDial';
+import { ThemeRippleToggle } from './ui/ThemeRippleToggle';
+import { BlipAvatar } from './BlipAssistant';
 
 interface LandingPageProps {
   onLaunchApp: () => void;
@@ -31,71 +37,80 @@ interface LandingPageProps {
   liveRain?: number;
 }
 
-const COVERAGE = [
+const SCENARIO_STACK = [
   {
-    city: 'Los Angeles',
-    country: 'US',
-    source: 'NOAA National Weather Service',
+    id: 'flood',
+    label: 'Urban Flood',
+    tag: 'SAMPLE PREVIEW',
+    tone: '#EF4444',
+    agency: 'NOAA NWS · Los Angeles',
+    headline: 'Move medications and documents above street level.',
+    note: 'Stay out of basements and underground parking. Pack prescribed medicine in a waterproof bag first.',
     dial: '911',
-    status: 'Live CAP feed',
   },
   {
-    city: 'New York',
-    country: 'US',
-    source: 'NOAA National Weather Service',
-    dial: '911',
-    status: 'Live CAP feed',
-  },
-  {
-    city: 'Paderborn',
-    country: 'DE',
-    source: 'DWD BrightSky API',
-    dial: '112',
-    status: 'Live DWD feed',
-  },
-  {
-    city: 'Mumbai',
-    country: 'IN',
-    source: 'UN/EC GDACS and USGS',
-    dial: '112',
-    status: 'Global watch',
-  },
-  {
-    city: 'Tokyo',
-    country: 'JP',
-    source: 'UN/EC GDACS and USGS',
+    id: 'tsunami',
+    label: 'Coastal Wave',
+    tag: 'SAMPLE PREVIEW',
+    tone: '#F59E0B',
+    agency: 'UN/EC GDACS · Tokyo',
+    headline: 'Walk inland to high ground now. Leave the car parked.',
+    note: 'Follow posted evacuation routes on foot. Traffic stalls rapidly near coastal roads.',
     dial: '119',
-    status: 'Global watch',
+  },
+  {
+    id: 'heat',
+    label: 'Extreme Heat',
+    tag: 'SAMPLE PREVIEW',
+    tone: '#F59E0B',
+    agency: 'DWD BrightSky · Paderborn',
+    headline: 'Stay indoors from 11:00 to 17:00 and sip water hourly.',
+    note: 'Close sunlit blinds early and check on older relatives even if they feel fine.',
+    dial: '112',
+  },
+  {
+    id: 'clear',
+    label: 'All Clear',
+    tag: 'QUIET WINDOW',
+    tone: '#2DD4BF',
+    agency: 'Official Feeds Standby',
+    headline: 'No active warnings. Good moment to check 72-hour stock.',
+    note: 'Verify sealed water, spare power bank charge, and family check-in room code.',
+    dial: '112',
   },
 ];
 
-const HOW_IT_WORKS = [
+const COVERAGE = [
+  { city: 'Los Angeles', country: 'US', source: 'NOAA National Weather Service', dial: '911', status: 'Live CAP' },
+  { city: 'New York', country: 'US', source: 'NOAA National Weather Service', dial: '911', status: 'Live CAP' },
+  { city: 'Paderborn', country: 'DE', source: 'DWD BrightSky API', dial: '112', status: 'Live DWD' },
+  { city: 'Mumbai', country: 'IN', source: 'UN/EC GDACS and USGS', dial: '112', status: 'Global watch' },
+  { city: 'Tokyo', country: 'JP', source: 'UN/EC GDACS and USGS', dial: '119', status: 'Global watch' },
+];
+
+const WORKFLOW = [
   {
     number: '01',
-    title: 'Ingest the official bulletin verbatim',
-    detail:
-      'ClearAlert pulls structured warnings directly from NOAA NWS, Germany DWD, UN/EC GDACS, and USGS. Original agency text is always preserved and displayed next to any guidance.',
+    title: 'Pull official alerts verbatim',
+    detail: 'ClearAlert reads warnings straight from NWS, DWD, GDACS, and USGS. Original agency wording stays visible next to every simplified step.',
     meta: 'Zero prediction',
   },
   {
     number: '02',
-    title: 'Ground guidance to your household',
-    detail:
-      'Gemini 3.5 Flash Lite maps the alert against who lives at home (age groups, mobility, medications, children, pets) into Do Now, Do Soon, and Prepare steps with source quotes.',
-    meta: 'Structured JSON',
+    title: 'Fit steps to your household',
+    detail: 'Guidance adapts to who lives with you: older relatives, kids, mobility aids, prescribed medicines, and pets. Every step links back to its source quote.',
+    meta: 'Safety verified',
   },
   {
     number: '03',
-    title: 'Deliver calmly in text and voice',
-    detail:
-      'Read or listen in English, Hindi, or German via Gemini 3.8 Flash TTS with cached offline playback and a LAN webhook contract formatted for a Raspberry Pi audio relay.',
-    meta: 'EN · HI · DE',
+    title: 'Speak clearly in 20 languages',
+    detail: 'Toggle between English and your regional language in one tap. Human-like audio plays only when you press Listen, then caches offline.',
+    meta: 'EN + Regional',
   },
   {
     number: '04',
-    title: 'Verify, ask, and route without leaving',
-    detail:
-      'Ask follow-up questions strictly bounded to the warning, analyze a scene photo in alert context, and route to nearby shelters on monochrome street tiles with verified emergency numbers.',
+    title: 'Guide your walk with map or AR',
+    detail: 'Open monochrome street routing on web or launch one-click AR Escape on Android and iOS to follow live arrows to the closest verified shelter.',
     meta: 'Offline cached',
   },
 ];
@@ -106,358 +121,371 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   liveWind = 18,
   liveRain = 0.0,
 }) => {
+  const [pose, setPose] = useState<BeaconPose>('calm');
+  const [intensity, setIntensity] = useState<number>(12);
+  const [cardIndex, setCardIndex] = useState<number>(0);
+
+  const activeAccent = severityColorOklab(intensity / 100);
+  const currentCard = SCENARIO_STACK[cardIndex];
+
+  const handlePosePick = (nextPose: BeaconPose) => {
+    setPose(nextPose);
+    setIntensity(poseToIntensity(nextPose));
+  };
+
+  const handleDialChange = (val: number) => {
+    setIntensity(val);
+    setPose(intensityToPose(val));
+  };
+
+  const cycleCard = () => {
+    setCardIndex((prev) => (prev + 1) % SCENARIO_STACK.length);
+  };
+
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#09090B] text-[#FAFAFA]">
-      {/* Aceternity UI: Background Beams + Dot Pattern (pure CSS, zero flicker) */}
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <SubtleDotBeams />
 
-      {/* Aceternity UI: Resizable Navbar: Logo + 3 links + primary CTA */}
-      <ResizableNavbar
-        logo={
+      {/* Floating Liquid Glass Navbar */}
+      <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
+        <div className="liquid-glass mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl px-3.5 sm:px-5 shadow-lg shadow-black/20">
           <div className="flex items-center gap-2.5">
-            <img
-              src="/logo.png"
-              alt="ClearAlert"
-              className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/10"
-            />
-            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
+            <img src="/logo.png" alt="ClearAlert" className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/10" />
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
               ClearAlert
             </span>
           </div>
-        }
-        links={[
-          { label: 'Capabilities', href: '#capabilities' },
-          { label: 'Coverage', href: '#coverage' },
-          { label: 'How it works', href: '#how-it-works' },
-        ]}
-        cta={
-          <button
-            onClick={onLaunchApp}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3.5 text-[12.5px] font-semibold text-[#09090B] transition-colors hover:bg-white cursor-pointer"
-          >
-            Open App
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        }
-      />
+
+          <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[var(--ink-secondary)]">
+            <a href="#scenarios" className="hover:text-[var(--ink-primary)] transition-colors">Scenarios</a>
+            <a href="#coverage" className="hover:text-[var(--ink-primary)] transition-colors">Coverage</a>
+            <a href="#workflow" className="hover:text-[var(--ink-primary)] transition-colors">How it works</a>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <ThemeRippleToggle />
+            <button
+              type="button"
+              onClick={onLaunchApp}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-4 text-[12.5px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90 cursor-pointer"
+            >
+              Open App
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </header>
 
       <main className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6">
-        {/* Hero Section: Calm Authority + Operational GlareCard Preview */}
-        <section className="grid grid-cols-1 items-center gap-10 pt-10 pb-16 sm:pt-14 sm:pb-20 lg:grid-cols-12 lg:gap-12 lg:pt-20 lg:pb-24">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 min-w-0"
-          >
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111113] px-3 py-1 font-mono-data text-[11.5px] text-[#A1A1AA]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#2DD4BF]" />
-              Offline-first · Grounded in official feeds
+        {/* Fresh Full-Width Interactive 3D Stage Hero */}
+        <section className="pt-10 pb-14 sm:pt-14 sm:pb-20">
+          <div className="mx-auto max-w-3xl text-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1 font-mono-data text-[11px] uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: activeAccent }} />
+              Official feeds · 20 languages · Mobile AR Escape
             </div>
-
-            <h1 className="mt-5 text-[clamp(2.2rem,5vw,3.95rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-[#FAFAFA]">
-              Official warnings, calm and personal in every language.
+            <h1 className="mt-5 text-[clamp(2.25rem,5.2vw,4.15rem)] font-semibold leading-[1.04] tracking-[-0.032em] text-[var(--ink-primary)]">
+              Clear instructions before the storm hits home.
             </h1>
-
-            <p className="mt-5 max-w-[52ch] text-[16px] leading-[1.65] text-[#A1A1AA]">
-              Official alerts are dense and generic. ClearAlert transforms live warnings from NWS, DWD, and GDACS into household-specific steps in English, Hindi, and German, with voice playback, offline caching, and verbatim source attribution.
+            <p className="mx-auto mt-4 max-w-[56ch] text-[16px] leading-[1.62] text-[var(--ink-secondary)]">
+              ClearAlert reads live warnings from NWS, DWD, and GDACS, keeps the original source visible, and turns dense bulletins into calm steps you can read, hear, or follow in AR.
             </p>
-
-            {/* Magic UI: Shimmer Button + Secondary Action */}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <ShimmerButton onClick={onLaunchApp}>
-                Open Active Alert
+                Launch Command Center
                 <ArrowRight className="h-4 w-4" />
               </ShimmerButton>
-              <ShimmerButton
-                variant="secondary"
-                onClick={() => {
-                  document.getElementById('coverage')?.scrollIntoView({ behavior: 'smooth' });
-                }}
+              <a
+                href="#scenarios"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 text-[13.5px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors"
               >
-                View official sources
-              </ShimmerButton>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/[0.08] pt-5 text-[12.5px] text-[#71717A]">
-              <span>Never predicts disasters</span>
-              <span>Verbatim text always shown</span>
-              <span>Verified emergency numbers</span>
-            </div>
-          </motion.div>
-
-          {/* Aceternity UI: GlareCard / Card Spotlight: Operational Live Alert Preview */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.48, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6"
-          >
-            <GlareCard className="p-6 sm:p-7 shadow-2xl shadow-black/50">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
-                <div className="flex items-center gap-2.5">
-                  <StatusBadge level="emergency" label="WARNING · TEST" />
-                  <span className="font-mono-data text-[11.5px] text-[#71717A]">
-                    NWS · Los Angeles
-                  </span>
-                </div>
-                <GroundedBadge label="Sample preview" />
-              </div>
-
-              <h2 className="mt-5 text-[21px] font-semibold leading-[1.28] tracking-[-0.02em] text-[#FAFAFA]">
-                Move medications and documents upstairs before heavy runoff reaches ground floors.
-              </h2>
-
-              <p className="mt-2 font-mono-data text-[11.5px] text-[#71717A]">
-                Based on NOAA NWS bulletin · Tailored for 3 people, limited mobility, 1 dog
-              </p>
-
-              <div className="mt-5 space-y-2">
-                <div className="rounded-xl border border-white/[0.08] bg-[#161618] p-3.5">
-                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                    <span className="font-mono-data font-medium text-[#EF4444]">DO NOW</span>
-                    <span className="font-mono-data text-[#71717A]">Dadi (Walker)</span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-2.5 text-[13.5px] font-medium text-[#FAFAFA]">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF]/15 text-[#2DD4BF]">
-                      <Check className="h-3 w-3" />
-                    </span>
-                    Move heart medication and ID folder above street level
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-white/[0.08] bg-[#161618]/70 p-3.5">
-                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                    <span className="font-mono-data font-medium text-[#F59E0B]">DO SOON</span>
-                    <span className="font-mono-data text-[#71717A]">Whole household</span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-2.5 text-[13.5px] text-[#E4E4E7]">
-                    <span className="font-mono-data flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/[0.14] text-[10px] text-[#71717A]">
-                      2
-                    </span>
-                    Stay out of basements and underground parking garages
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-white/[0.06] bg-[#09090B]/60 p-3 text-[12px] leading-relaxed text-[#71717A]">
-                  <span className="font-medium text-[#A1A1AA]">Official text: </span>
-                  “Avoid underground garages, basements, and submerged roadways. Move vulnerable persons and essential medical supplies to elevated floors.”
-                </div>
-              </div>
-
-              <div className="mt-5 flex items-center gap-2.5">
-                <button
-                  onClick={onLaunchApp}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#EF4444] text-[13.5px] font-semibold text-white transition-colors hover:bg-[#DC2626] cursor-pointer"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  Call 911
-                </button>
-                <button
-                  onClick={onLaunchApp}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.10] bg-[#161618] text-[13.5px] font-medium text-[#FAFAFA] transition-colors hover:border-white/[0.20] cursor-pointer"
-                >
-                  <Volume2 className="h-3.5 w-3.5 text-[#A1A1AA]" />
-                  Listen (TTS)
-                </button>
-              </div>
-            </GlareCard>
-          </motion.div>
-        </section>
-
-        {/* Aceternity UI / Magic UI: Asymmetric Bento Grid */}
-        <section id="capabilities" className="scroll-mt-24 border-t border-white/[0.08] py-16 sm:py-20">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">
-                System architecture
-              </p>
-              <h2 className="mt-2.5 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
-                Clear instructions when every minute counts.
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-2.5 font-mono-data text-[12px] text-[#A1A1AA]">
-              <span>Temp <strong className="text-[#FAFAFA]">{liveTemp.toFixed(1)}°C</strong></span>
-              <span>Wind <strong className="text-[#FAFAFA]">{Math.round(liveWind)} km/h</strong></span>
-              <span>Rain <strong className="text-[#FAFAFA]">{liveRain.toFixed(1)} mm</strong></span>
+                Explore scenarios
+              </a>
             </div>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-6">
-            {/* Large Primary Bento: Deep Grounding & Household Engine */}
-            <GlareCard className="p-6 md:col-span-4 flex flex-col justify-between min-h-[220px]">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#A1A1AA]">
-                    <ShieldCheck className="h-4 w-4 text-[#818CF8]" />
-                    Deep grounding &amp; attribution
-                  </span>
-                  <GroundedBadge label="Gemini 3.5 Flash Lite" />
+          {/* 18-Prism Three.js Sculpture + 85-Tick Damped Dial + Rolling Telemetry */}
+          <div className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-12 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-6">
+            <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+                  {(['calm', 'advisory', 'emergency'] as BeaconPose[]).map((p) => {
+                    const active = pose === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => handlePosePick(p)}
+                        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium capitalize transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    );
+                  })}
                 </div>
-                <h3 className="mt-4 text-[21px] font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-                  Every action step traces back to the official alert
-                </h3>
-                <p className="mt-2 max-w-[58ch] text-[14px] leading-[1.6] text-[#A1A1AA]">
-                  Structured JSON outputs pair each recommendation with a one-sentence explanation and verbatim excerpt, grouped into Do Now, Do Soon, and Prepare based on age, mobility, medications, children, and pets.
-                </p>
-              </div>
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/[0.08] pt-4 font-mono-data text-[11.5px] text-[#A1A1AA]">
-                <span>Safety Gate: <strong className="text-[#2DD4BF]">gemini-decision-2</strong></span>
-                <span>Voice: <strong className="text-[#FAFAFA]">gemini-3.8-flash-tts</strong></span>
-                <span>Languages: <strong className="text-[#FAFAFA]">EN · HI · DE</strong></span>
-              </div>
-            </GlareCard>
-
-            {/* Offline + Raspberry Pi Audio Relay */}
-            <GlareCard className="p-6 md:col-span-2 flex flex-col justify-between min-h-[220px]">
-              <div>
-                <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#A1A1AA]">
-                  <Cpu className="h-4 w-4 text-[#2DD4BF]" />
-                  Offline &amp; hardware relay
+                <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
+                  18-prism glass beacon · drag dial to morph
                 </span>
-                <h3 className="mt-4 text-[19px] font-semibold tracking-[-0.015em] text-[#FAFAFA]">
-                  Local cache &amp; Raspberry Pi audio
-                </h3>
-                <p className="mt-2 text-[13.5px] leading-[1.6] text-[#A1A1AA]">
-                  Latest alert, plan, and voice audio cache locally on the device. Includes a ready-to-pair LAN JSON payload for Raspberry Pi speaker alerts.
-                </p>
               </div>
-              <div className="mt-5 inline-flex items-center gap-2 font-mono-data text-[11.5px] text-[#2DD4BF]">
-                <WifiOff className="h-3.5 w-3.5" />
-                Graceful offline fallback
+
+              <ThreeGlassBeacon pose={pose} intensity={intensity} />
+            </div>
+
+            <div className="lg:col-span-5 flex flex-col justify-between gap-5 p-2 sm:p-3">
+              <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+                <DampedRadialDial
+                  value={intensity}
+                  onChange={handleDialChange}
+                  label="Posture dial"
+                />
+                <div className="flex-1 space-y-2.5">
+                  <div className="font-mono-data text-[11px] uppercase tracking-[0.06em]" style={{ color: activeAccent }}>
+                    {pose === 'emergency' ? 'High urgency' : pose === 'advisory' ? 'Watch active' : 'Calm monitoring'}
+                  </div>
+                  <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
+                    {pose === 'emergency'
+                      ? 'Alert surfaces snap to crisp high-contrast guidance, one-tap dial, and closest verified shelter routing.'
+                      : pose === 'advisory'
+                      ? 'Checks household mobility, battery reserve, and weather trend before conditions intensify.'
+                      : 'Quiet standby mode keeps supplies, local emergency numbers, and offline card ready.'}
+                  </p>
+                </div>
               </div>
-            </GlareCard>
 
-            {/* Ask About This Alert */}
-            <GlareCard className="p-6 md:col-span-2">
-              <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#A1A1AA]">
-                <MessageSquare className="h-4 w-4 text-[#818CF8]" />
-                Grounded Q&amp;A
-              </span>
-              <h3 className="mt-3.5 text-[18px] font-semibold text-[#FAFAFA]">
-                Ask about this alert
-              </h3>
-              <p className="mt-2 text-[13.5px] leading-[1.6] text-[#A1A1AA]">
-                Answers strictly from the active official alert in English, Hindi, or German. Speculative questions are refused transparently with response latency shown.
-              </p>
-            </GlareCard>
+              {/* NumberFlow Live Telemetry Readout */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
+                  <div className="text-[11px] text-[var(--ink-muted)]">Temp</div>
+                  <div className="mt-1 text-[22px] font-semibold font-mono-data text-[var(--ink-primary)]">
+                    <NumberFlow value={Number(liveTemp.toFixed(1))} suffix="°" />
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
+                  <div className="text-[11px] text-[var(--ink-muted)]">Wind</div>
+                  <div className="mt-1 text-[22px] font-semibold font-mono-data text-[var(--ink-primary)]">
+                    <NumberFlow value={Math.round(liveWind)} suffix=" km/h" />
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
+                  <div className="text-[11px] text-[var(--ink-muted)]">Rain</div>
+                  <div className="mt-1 text-[22px] font-semibold font-mono-data text-[var(--ink-primary)]">
+                    <NumberFlow value={Number(liveRain.toFixed(1))} suffix=" mm" />
+                  </div>
+                </div>
+              </div>
 
-            {/* Multimodal Scene Photo Check */}
-            <GlareCard className="p-6 md:col-span-2">
-              <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#A1A1AA]">
-                <Camera className="h-4 w-4 text-[#A1A1AA]" />
-                Multimodal Gemini
-              </span>
-              <h3 className="mt-3.5 text-[18px] font-semibold text-[#FAFAFA]">
-                Hazard scene &amp; kit check
-              </h3>
-              <p className="mt-2 text-[13.5px] leading-[1.6] text-[#A1A1AA]">
-                Upload a photo of a flooded street or emergency pantry. Gemini describes visible conditions in alert context with explicit responder disclaimers.
-              </p>
-            </GlareCard>
-
-            {/* Safe Routing + Family */}
-            <GlareCard className="p-6 md:col-span-2">
-              <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#A1A1AA]">
-                <MapPin className="h-4 w-4 text-[#A1A1AA]" />
-                In-app routing &amp; family
-              </span>
-              <h3 className="mt-3.5 text-[18px] font-semibold text-[#FAFAFA]">
-                Safe maps &amp; check-ins
-              </h3>
-              <p className="mt-2 text-[13.5px] leading-[1.6] text-[#A1A1AA]">
-                Google Places finds nearby hospitals and shelters, Google Routes draws turn-by-turn paths, and family members mark status in one tap.
-              </p>
-            </GlareCard>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-[#2DD4BF]" /> Never predicts disasters</span>
+                <span className="inline-flex items-center gap-1.5"><WifiOff className="h-3.5 w-3.5 text-[var(--ink-secondary)]" /> Offline cached</span>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Coverage Section: Clean shadcn-style scannable cards */}
-        <section id="coverage" className="scroll-mt-24 border-t border-white/[0.08] py-16 sm:py-20">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-4">
-              <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">
-                Verified feeds
-              </p>
-              <h2 className="mt-2.5 text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
-                Regional alert coverage
+        {/* React Bits Spring-Stacked Scenario Cards + Blip Introduction */}
+        <section id="scenarios" className="scroll-mt-24 border-t border-[var(--border-subtle)] py-16 sm:py-20">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="flex items-center gap-3">
+                <BlipAvatar accent={currentCard.tone} speaking={false} size={42} />
+                <div>
+                  <div className="text-[15px] font-semibold text-[var(--ink-primary)]">Meet Blip</div>
+                  <div className="text-[12.5px] text-[var(--ink-muted)]">Your calm voice and alert guide</div>
+                </div>
+              </div>
+              <h2 className="text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink-primary)]">
+                Flip through real-world warning formats.
               </h2>
-              <p className="mt-3 text-[14.5px] leading-[1.6] text-[#A1A1AA]">
-                Built with live public feeds across the United States, Germany, India, and Japan, with verified local emergency dial numbers.
+              <p className="text-[14.5px] leading-[1.65] text-[var(--ink-secondary)]">
+                Whether a city faces flooding, coastal surge, extreme heat, or calm standby, ClearAlert strips away legal jargon while keeping the original agency wording one click away.
               </p>
+              <div className="flex flex-wrap gap-2">
+                {SCENARIO_STACK.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setCardIndex(idx)}
+                    className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                      cardIndex === idx
+                        ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 lg:col-span-8">
-              {COVERAGE.map((row) => (
-                <button
-                  key={`${row.city}-${row.country}`}
-                  onClick={onLaunchApp}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#111113] px-5 py-4 text-left transition-colors hover:border-white/[0.16] hover:bg-[#161618] cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#2DD4BF]" />
-                    <div className="min-w-0">
-                      <div className="text-[14.5px] font-medium text-[#FAFAFA]">
-                        {row.city}, {row.country}
+            <div className="lg:col-span-7 relative h-[280px] sm:h-[260px]">
+              <AnimatePresence mode="popLayout">
+                {SCENARIO_STACK.map((card, idx) => {
+                  const depth = (idx - cardIndex + SCENARIO_STACK.length) % SCENARIO_STACK.length;
+                  if (depth > 2) return null;
+                  const isFront = depth === 0;
+                  return (
+                    <motion.div
+                      key={card.id}
+                      onClick={cycleCard}
+                      initial={{ opacity: 0, scale: 0.92, y: 26 }}
+                      animate={{
+                        opacity: 1 - depth * 0.24,
+                        scale: 1 - depth * 0.045,
+                        y: depth * 18,
+                        zIndex: 10 - depth,
+                      }}
+                      exit={{ opacity: 0, y: -32, scale: 0.95 }}
+                      transition={{ type: 'spring', stiffness: 280, damping: 24 }}
+                      style={{ position: 'absolute', left: 0, right: 0, top: 0 }}
+                      className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-xl shadow-black/25 ${
+                        isFront ? 'cursor-pointer' : 'pointer-events-none'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--border-subtle)]">
+                        <span className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: card.tone }}>
+                          {card.tag}
+                        </span>
+                        <span className="font-mono-data text-[11.5px] text-[var(--ink-muted)]">{card.agency}</span>
                       </div>
-                      <div className="text-[12.5px] text-[#71717A] truncate">{row.source}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-5 shrink-0">
-                    <span className="hidden sm:inline font-mono-data text-[11.5px] text-[#A1A1AA]">
-                      {row.status}
-                    </span>
-                    <span className="font-mono-data w-11 text-right text-[13.5px] font-semibold text-[#EF4444]">
-                      {row.dial}
-                    </span>
-                  </div>
-                </button>
-              ))}
+                      <h3 className="mt-4 text-[20px] sm:text-[22px] font-semibold leading-[1.28] text-[var(--ink-primary)]">
+                        {card.headline}
+                      </h3>
+                      <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--ink-secondary)]">
+                        {card.note}
+                      </p>
+                      <div className="mt-5 flex items-center justify-between text-[12px]">
+                        <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
+                          <Layers className="h-3.5 w-3.5" /> Tap card to flip next
+                        </span>
+                        <span className="font-mono-data font-semibold text-[#EF4444]">Emergency {card.dial}</span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           </div>
         </section>
 
-        {/* How It Works: Aceternity UI Tracing Beam */}
-        <section id="how-it-works" className="scroll-mt-24 border-t border-white/[0.08] py-16 sm:py-20">
+        {/* Global Coverage Matrix + Mobile AR Escape + 20 Languages */}
+        <section id="coverage" className="scroll-mt-24 border-t border-[var(--border-subtle)] py-16 sm:py-20">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-5 space-y-5">
+              <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                Global readiness
+              </p>
+              <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink-primary)]">
+                Verified feeds, 20 voices, and camera AR on mobile.
+              </h2>
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2.5">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink-primary)]">
+                  <Smartphone className="h-4 w-4 text-[#2DD4BF]" />
+                  One-click AR Escape (Android &amp; iOS)
+                </div>
+                <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                  When seconds count, tap AR Escape to open the live camera compass, perspective direction arrows along street routes, and an ARRIVED beacon within 60 meters of the closest verified shelter.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1 text-[11.5px] font-mono-data text-[var(--ink-muted)]">
+                  <span className="inline-flex items-center gap-1"><Compass className="h-3.5 w-3.5 text-[#2DD4BF]" /> Live GPS heading</span>
+                  <span className="inline-flex items-center gap-1"><Volume2 className="h-3.5 w-3.5 text-[#818CF8]" /> Torch &amp; voice</span>
+                  <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-[var(--ink-secondary)]" /> 2D map toggle</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 space-y-4">
+              <div className="grid grid-cols-1 gap-2.5">
+                {COVERAGE.map((row) => (
+                  <button
+                    key={`${row.city}-${row.country}`}
+                    type="button"
+                    onClick={onLaunchApp}
+                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 text-left transition-colors hover:border-[var(--border-strong)] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#2DD4BF]" />
+                      <div className="min-w-0">
+                        <div className="text-[14.5px] font-medium text-[var(--ink-primary)]">
+                          {row.city}, {row.country}
+                        </div>
+                        <div className="text-[12px] text-[var(--ink-muted)] truncate">{row.source}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <span className="hidden sm:inline font-mono-data text-[11px] text-[var(--ink-secondary)]">
+                        {row.status}
+                      </span>
+                      <span className="font-mono-data w-10 text-right text-[13.5px] font-semibold text-[#EF4444]">
+                        {row.dial}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--ink-secondary)] mb-2.5">
+                  <Globe className="h-3.5 w-3.5 text-[#2DD4BF]" />
+                  20 supported languages with EN | Regional switch
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {LANGUAGES.map((l) => (
+                    <span
+                      key={l.code}
+                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-0.5 text-[11.5px] text-[var(--ink-secondary)]"
+                    >
+                      {l.short} · {l.native}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works: Tracing Beam */}
+        <section id="workflow" className="scroll-mt-24 border-t border-[var(--border-subtle)] py-16 sm:py-20">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-4">
-              <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">
+            <div className="lg:col-span-4 space-y-4">
+              <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                 Workflow
               </p>
-              <h2 className="mt-2.5 text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
-                How ClearAlert handles every warning
+              <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink-primary)]">
+                Grounded boundaries around every alert
               </h2>
-              <p className="mt-3 text-[14.5px] leading-[1.6] text-[#A1A1AA]">
-                Calm, deterministic boundaries around Gemini so families receive guidance they can verify in seconds.
+              <p className="text-[14px] leading-[1.6] text-[var(--ink-secondary)]">
+                Every action checklist stays traceable to official wording, with honest refusals whenever data is missing.
               </p>
-              <div className="mt-6 rounded-xl border border-white/[0.08] bg-[#111113] p-4 text-[13px] leading-[1.55] text-[#A1A1AA]">
-                <div className="flex items-center gap-2 font-medium text-[#FAFAFA]">
-                  <Users className="h-4 w-4 text-[#2DD4BF]" />
-                  Safety commitment
+              <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-[12px] text-[var(--ink-muted)]">
+                <summary className="cursor-pointer font-medium text-[var(--ink-secondary)]">System details</summary>
+                <div className="mt-2 space-y-1 font-mono-data text-[11px]">
+                  <div>Text: gemini-3.5-flash-lite</div>
+                  <div>Safety gate: gemini-decision-2</div>
+                  <div>Voice: gemini-3.8-flash-tts (20 locales)</div>
                 </div>
-                <p className="mt-1.5 text-[12.5px] text-[#71717A]">
-                  ClearAlert never replaces official civil defense sirens, emergency services, or agency instructions.
-                </p>
-              </div>
+              </details>
             </div>
-
             <div className="lg:col-span-8">
-              <TracingBeamSteps steps={HOW_IT_WORKS} />
+              <TracingBeamSteps steps={WORKFLOW} />
             </div>
           </div>
         </section>
 
-        {/* Final CTA: Magic UI Border Beam */}
+        {/* Final CTA */}
         <section className="py-10 pb-20">
           <BorderBeamContainer>
             <div className="px-6 py-12 text-center sm:px-12 sm:py-16">
-              <h2 className="mx-auto max-w-2xl text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
-                See how an official warning becomes a clear household plan.
+              <h2 className="mx-auto max-w-2xl text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink-primary)]">
+                Open the live dashboard and test it yourself.
               </h2>
-              <p className="mx-auto mt-3 max-w-xl text-[15px] leading-[1.6] text-[#A1A1AA]">
-                Toggle between live NOAA/DWD feeds and labeled test simulations, inspect side-by-side source attribution, ask grounded follow-up questions, and test hazard photo analysis.
+              <p className="mx-auto mt-3 max-w-xl text-[15px] leading-[1.6] text-[var(--ink-secondary)]">
+                Switch between official feeds and labeled drills, talk with Blip, flip dark and light themes with a ripple transition, and explore safe shelter routing.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-8 flex justify-center">
                 <ShimmerButton onClick={onLaunchApp}>
                   Open Active Alert
                   <ArrowRight className="h-4 w-4" />
@@ -467,7 +495,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </BorderBeamContainer>
         </section>
 
-        <footer className="flex flex-col items-start justify-between gap-3 border-t border-white/[0.08] py-8 text-[12.5px] text-[#71717A] sm:flex-row sm:items-center">
+        <footer className="flex flex-col items-start justify-between gap-3 border-t border-[var(--border-subtle)] py-8 text-[12.5px] text-[var(--ink-muted)] sm:flex-row sm:items-center">
           <span>ClearAlert · Grounded multilingual emergency guidance</span>
           <span>NOAA NWS · DWD BrightSky · UN/EC GDACS · USGS · Open-Meteo · Google Maps</span>
         </footer>

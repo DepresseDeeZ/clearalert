@@ -1,4 +1,6 @@
-export type Language = 'en' | 'hi' | 'de';
+import { LanguageCode } from './languages';
+
+export type Language = LanguageCode;
 
 export type HazardScenarioId = 'flood' | 'tsunami' | 'heatwave' | 'clear';
 

@@ -1,4 +1,4 @@
-import { ALLOWED_IMAGE_MIMES, MAX_IMAGE_BYTES, MAX_SHELTER_RADIUS_KM } from './config.mjs';
+import { ALLOWED_IMAGE_MIMES, MAX_IMAGE_BYTES, MAX_SHELTER_RADIUS_KM, SUPPORTED_LANGUAGES } from './config.mjs';
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = (v) => (v * Math.PI) / 180;
@@ -37,8 +37,12 @@ export function wrapUntrustedAlert(text) {
 }
 
 export function validateLanguage(raw) {
-  const code = String(raw || 'en').toLowerCase();
-  if (code === 'hi' || code === 'de' || code === 'en') return code;
+  const normalized = String(raw || 'en').trim().toLowerCase();
+  if (!normalized) return 'en';
+  const base = normalized.split(/[-_]/)[0];
+  if (base === 'fil') return 'tl';
+  if (base === 'cmn' || base === 'yue') return 'zh';
+  if (Object.prototype.hasOwnProperty.call(SUPPORTED_LANGUAGES, base)) return base;
   return 'en';
 }
 

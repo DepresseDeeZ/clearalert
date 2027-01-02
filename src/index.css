@@ -1,24 +1,24 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-:root {
+:root,
+:root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Exact ClearAlert High-Trust Dark Tokens */
   --bg-canvas: #09090B;
   --bg-surface: #111113;
   --bg-surface-2: #161618;
   --bg-subtle: #161618;
   --bg-elevated: #1C1C1F;
+  --bg-glass: rgba(17, 17, 19, 0.72);
 
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.16);
 
   --ink-primary: #FAFAFA;
   --ink-secondary: #A1A1AA;
   --ink-muted: #71717A;
 
-  /* Semantic Status Tokens */
   --accent-safe: #2DD4BF;
   --accent-safe-bg: rgba(45, 212, 191, 0.10);
   --accent-safe-border: rgba(45, 212, 191, 0.24);
@@ -37,7 +37,6 @@
   --accent-urgent-bg: rgba(239, 68, 68, 0.10);
   --accent-urgent-border: rgba(239, 68, 68, 0.26);
 
-  /* Gemini / AI Accent: used sparingly for Grounded badges & attribution */
   --accent-ai: #818CF8;
   --accent-ai-bg: rgba(129, 140, 248, 0.10);
   --accent-ai-border: rgba(129, 140, 248, 0.26);
@@ -47,6 +46,57 @@
   --accent-official-border: rgba(255, 255, 255, 0.10);
 
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #F5F6F8;
+  --bg-surface: #FFFFFF;
+  --bg-surface-2: #ECEEF2;
+  --bg-subtle: #ECEEF2;
+  --bg-elevated: #FFFFFF;
+  --bg-glass: rgba(255, 255, 255, 0.78);
+
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.20);
+
+  --ink-primary: #0F172A;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+
+  --accent-safe: #0F766E;
+  --accent-safe-bg: rgba(15, 118, 110, 0.08);
+  --accent-safe-border: rgba(15, 118, 110, 0.24);
+
+  --accent-ready: #0F766E;
+  --accent-ready-bg: rgba(15, 118, 110, 0.08);
+  --accent-ready-border: rgba(15, 118, 110, 0.24);
+
+  --accent-warning: #B45309;
+  --accent-watch: #B45309;
+  --accent-watch-bg: rgba(180, 83, 9, 0.08);
+  --accent-watch-border: rgba(180, 83, 9, 0.24);
+
+  --accent-emergency: #B91C1C;
+  --accent-urgent: #B91C1C;
+  --accent-urgent-bg: rgba(185, 28, 28, 0.08);
+  --accent-urgent-border: rgba(185, 28, 28, 0.24);
+
+  --accent-ai: #4338CA;
+  --accent-ai-bg: rgba(67, 56, 202, 0.08);
+  --accent-ai-border: rgba(67, 56, 202, 0.22);
+
+  --accent-official: #475569;
+  --accent-official-bg: rgba(15, 23, 42, 0.05);
+  --accent-official-border: rgba(15, 23, 42, 0.12);
+}
+
+/* Magic UI circular View Transitions ripple rules */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @layer base {
@@ -65,17 +115,26 @@
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     overflow-x: hidden;
+    transition: background-color 220ms var(--ease-calm), color 220ms var(--ease-calm);
   }
 
   ::selection {
-    background-color: rgba(129, 140, 248, 0.28);
-    color: #FAFAFA;
+    background-color: rgba(45, 212, 191, 0.24);
+    color: var(--ink-primary);
   }
 }
 
 .font-mono-data {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* Liquid Glass navigation rail utility (never layered over active warning copy) */
+.liquid-glass {
+  background: var(--bg-glass);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid var(--border-subtle);
 }
 
 /* Grounded Surface Cards: strict hairline border, never floating neon */
@@ -94,12 +153,11 @@
 
 .surface-card-hover:hover {
   border-color: var(--border-strong);
-  background-color: #131316;
 }
 
 /* Restrained Aceternity-inspired Dot Pattern with radial fade mask */
 .ca-dot-pattern {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.10) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink-primary) 10%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse 72% 58% at 50% 10%, #000 20%, transparent 92%);
   -webkit-mask-image: radial-gradient(ellipse 72% 58% at 50% 10%, #000 20%, transparent 92%);
@@ -136,15 +194,15 @@
   animation: ca-border-beam 8s ease-in-out infinite;
 }
 
-/* Native dark <dialog> */
+/* Native <dialog> */
 dialog.clear-dialog {
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 18px;
-  background: #111113;
+  background: var(--bg-surface);
   color: var(--ink-primary);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72);
-  max-width: min(600px, calc(100vw - 24px));
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.62);
+  max-width: min(620px, calc(100vw - 24px));
   width: 100%;
   margin: auto;
   overflow: hidden;
@@ -166,32 +224,37 @@ dialog.clear-dialog[open] {
 }
 
 dialog.clear-dialog::backdrop {
-  background-color: rgba(0, 0, 0, 0.74);
+  background-color: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
 }
 
-/* Monochrome dark Leaflet map tiles */
+/* Monochrome Leaflet map tiles */
 .leaflet-container {
   font-family: 'Inter', system-ui, sans-serif;
-  background: #09090B;
+  background: var(--bg-canvas);
   border-radius: 14px;
   z-index: 1;
 }
 
-.ac-dark-map .leaflet-tile-pane {
+:root[data-theme="dark"] .ac-dark-map .leaflet-tile-pane,
+:root:not([data-theme="light"]) .ac-dark-map .leaflet-tile-pane {
   filter: grayscale(100%) invert(94%) contrast(92%) brightness(92%);
 }
 
+:root[data-theme="light"] .ac-dark-map .leaflet-tile-pane {
+  filter: grayscale(100%) contrast(102%) brightness(103%);
+}
+
 .leaflet-popup-content-wrapper {
-  background: #161618;
-  color: #FAFAFA;
+  background: var(--bg-surface-2);
+  color: var(--ink-primary);
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
 .leaflet-popup-tip {
-  background: #161618;
+  background: var(--bg-surface-2);
 }
 
 .leaflet-bar a {
@@ -205,7 +268,7 @@ dialog.clear-dialog::backdrop {
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 :focus-visible {
-  outline: 2px solid #818CF8;
+  outline: 2px solid var(--accent-safe);
   outline-offset: 2px;
 }
 

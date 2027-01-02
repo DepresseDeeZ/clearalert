@@ -31,6 +31,7 @@ test('health endpoint returns verified model IDs, safety rules, and X-Request-Id
     assert.equal(body.ttsModel, MODELS.ttsPrimary);
     assert.equal(body.ttsFallbackModel, MODELS.ttsFallback);
     assert.equal(body.ttsVoice, MODELS.ttsVoice);
+    assert.equal(body.supportedLanguageCount, 20);
     assert.equal(body.safetyRuleCount, SAFETY_POLICY.length);
     assert.ok(SAFETY_POLICY.some((r) => /medical/i.test(r)));
   } finally {
@@ -495,5 +496,40 @@ test('tts selects native German and Hindi voices from TTS_VOICE_BY_LANG and surf
     assert.equal(body.rateLimited, true);
   } finally {
     await ctx2.close();
+  }
+});
+
+test('tts supports all 20 global languages and resolves verified ja, es, fr voice IDs and BCP-47 aliases', async () => {
+  const seen = [];
+  const fakeTts = {
+    interactions: {
+      create: async (req) => {
+        seen.push(req.generation_config?.speech_config?.[0]?.voice);
+        return { output_audio: { data: Buffer.alloc(64, 2).toString('base64'), mime_type: 'audio/wav' } };
+      },
+    },
+  };
+  const ctx = await startTestServer({ aiBetaClient: fakeTts, geminiKey: 'test-key-placeholder-1234', persistStore: false });
+  try {
+    assert.equal(Object.keys(TTS_VOICE_BY_LANG).length, 20);
+    for (const [inputLang, expectedKey, expectedVoice] of [
+      ['ja', 'ja', 'ja-jp-advisor-1'],
+      ['es-MX', 'es', 'es-419-advisor-1'],
+      ['fr-FR', 'fr', 'fr-fr-advisor-1'],
+      ['fil', 'tl', 'fil-ph-assistant-1'],
+    ]) {
+      const res = await fetch(`${ctx.baseUrl}/api/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `Safety check ${expectedKey}.`, language: inputLang }),
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.language, expectedKey);
+      assert.equal(body.voice, expectedVoice);
+    }
+    assert.deepEqual(seen, ['ja-jp-advisor-1', 'es-419-advisor-1', 'fr-fr-advisor-1', 'fil-ph-assistant-1']);
+  } finally {
+    await ctx.close();
   }
 });

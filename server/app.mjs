@@ -12,6 +12,8 @@ import {
   PADERBORN_CENTER,
   PADERBORN_REFERENCE_SHELTERS,
   SAFETY_POLICY,
+  SUPPORTED_LANGUAGES,
+  SUPPORTED_LANGUAGE_CODES,
   TTS_STYLE_BY_LANG,
   TTS_VOICE_BY_LANG,
 } from './config.mjs';
@@ -300,6 +302,8 @@ export function createApp(options = {}) {
       ttsFallbackModel: MODELS.ttsFallback,
       ttsVoice: MODELS.ttsVoice,
       ttsVoices: TTS_VOICE_BY_LANG,
+      supportedLanguages: SUPPORTED_LANGUAGE_CODES,
+      supportedLanguageCount: SUPPORTED_LANGUAGE_CODES.length,
       safetyRuleCount: SAFETY_POLICY.length,
       timestamp: new Date().toISOString(),
     });
@@ -772,17 +776,33 @@ export function createApp(options = {}) {
   app.get('/api/news', async (req, res) => {
     const city = sanitizeUntrustedText(req.query.city || 'Los Angeles', 80);
     const rawCountry = String(req.query.country || '').trim().toUpperCase();
+    const lang = validateLanguage(req.query.lang);
     const countryMap = {
-      US: { gl: 'US', hl: 'en-US', ceid: 'US:en', label: 'United States' },
-      DE: { gl: 'DE', hl: req.query.lang === 'de' ? 'de' : 'en-DE', ceid: req.query.lang === 'de' ? 'DE:de' : 'DE:en', label: 'Germany' },
-      IN: { gl: 'IN', hl: req.query.lang === 'hi' ? 'hi' : 'en-IN', ceid: req.query.lang === 'hi' ? 'IN:hi' : 'IN:en', label: 'India' },
+      US: { gl: 'US', hl: lang === 'es' ? 'es-419' : 'en-US', ceid: lang === 'es' ? 'US:es-419' : 'US:en', label: 'United States' },
+      DE: { gl: 'DE', hl: lang === 'de' ? 'de' : 'en-DE', ceid: lang === 'de' ? 'DE:de' : 'DE:en', label: 'Germany' },
+      IN: { gl: 'IN', hl: lang === 'hi' ? 'hi' : 'en-IN', ceid: lang === 'hi' ? 'IN:hi' : 'IN:en', label: 'India' },
       GB: { gl: 'GB', hl: 'en-GB', ceid: 'GB:en', label: 'United Kingdom' },
-      CA: { gl: 'CA', hl: 'en-CA', ceid: 'CA:en', label: 'Canada' },
+      CA: { gl: 'CA', hl: lang === 'fr' ? 'fr-CA' : 'en-CA', ceid: lang === 'fr' ? 'CA:fr' : 'CA:en', label: 'Canada' },
       AU: { gl: 'AU', hl: 'en-AU', ceid: 'AU:en', label: 'Australia' },
       NZ: { gl: 'NZ', hl: 'en-NZ', ceid: 'NZ:en', label: 'New Zealand' },
-      JP: { gl: 'JP', hl: 'en-JP', ceid: 'JP:en', label: 'Japan' },
-      FR: { gl: 'FR', hl: 'fr', ceid: 'FR:fr', label: 'France' },
-      BR: { gl: 'BR', hl: 'pt-BR', ceid: 'BR:pt-419', label: 'Brazil' },
+      JP: { gl: 'JP', hl: lang === 'ja' ? 'ja' : 'en-JP', ceid: lang === 'ja' ? 'JP:ja' : 'JP:en', label: 'Japan' },
+      KR: { gl: 'KR', hl: lang === 'ko' ? 'ko' : 'en-KR', ceid: lang === 'ko' ? 'KR:ko' : 'KR:en', label: 'South Korea' },
+      FR: { gl: 'FR', hl: lang === 'fr' ? 'fr' : 'en-FR', ceid: lang === 'fr' ? 'FR:fr' : 'FR:en', label: 'France' },
+      ES: { gl: 'ES', hl: lang === 'es' ? 'es' : 'en-ES', ceid: lang === 'es' ? 'ES:es' : 'ES:en', label: 'Spain' },
+      MX: { gl: 'MX', hl: lang === 'es' ? 'es-419' : 'en-MX', ceid: lang === 'es' ? 'MX:es-419' : 'MX:en', label: 'Mexico' },
+      IT: { gl: 'IT', hl: lang === 'it' ? 'it' : 'en-IT', ceid: lang === 'it' ? 'IT:it' : 'IT:en', label: 'Italy' },
+      NL: { gl: 'NL', hl: lang === 'nl' ? 'nl' : 'en-NL', ceid: lang === 'nl' ? 'NL:nl' : 'NL:en', label: 'Netherlands' },
+      PL: { gl: 'PL', hl: lang === 'pl' ? 'pl' : 'en-PL', ceid: lang === 'pl' ? 'PL:pl' : 'PL:en', label: 'Poland' },
+      TR: { gl: 'TR', hl: lang === 'tr' ? 'tr' : 'en-TR', ceid: lang === 'tr' ? 'TR:tr' : 'TR:en', label: 'Turkey' },
+      UA: { gl: 'UA', hl: lang === 'uk' ? 'uk' : 'en-UA', ceid: lang === 'uk' ? 'UA:uk' : 'UA:en', label: 'Ukraine' },
+      ID: { gl: 'ID', hl: lang === 'id' ? 'id' : 'en-ID', ceid: lang === 'id' ? 'ID:id' : 'ID:en', label: 'Indonesia' },
+      PH: { gl: 'PH', hl: lang === 'tl' ? 'tl' : 'en-PH', ceid: lang === 'tl' ? 'PH:tl' : 'PH:en', label: 'Philippines' },
+      TH: { gl: 'TH', hl: lang === 'th' ? 'th' : 'en-TH', ceid: lang === 'th' ? 'TH:th' : 'TH:en', label: 'Thailand' },
+      VN: { gl: 'VN', hl: lang === 'vi' ? 'vi' : 'en-VN', ceid: lang === 'vi' ? 'VN:vi' : 'VN:en', label: 'Vietnam' },
+      CN: { gl: 'CN', hl: lang === 'zh' ? 'zh-CN' : 'en', ceid: lang === 'zh' ? 'CN:zh-Hans' : 'CN:en', label: 'China' },
+      SA: { gl: 'SA', hl: lang === 'ar' ? 'ar' : 'en', ceid: lang === 'ar' ? 'SA:ar' : 'SA:en', label: 'Saudi Arabia' },
+      AE: { gl: 'AE', hl: lang === 'ar' ? 'ar' : 'en', ceid: lang === 'ar' ? 'AE:ar' : 'AE:en', label: 'United Arab Emirates' },
+      BR: { gl: 'BR', hl: lang === 'pt' ? 'pt-BR' : 'en-BR', ceid: lang === 'pt' ? 'BR:pt-419' : 'BR:en', label: 'Brazil' },
     };
     const isIso2 = /^[A-Z]{2}$/.test(rawCountry);
     const edition = countryMap[rawCountry] || (isIso2
@@ -1261,7 +1281,8 @@ export function createApp(options = {}) {
     const source = sanitizeUntrustedText(body.source || body.alert?.source || 'Official source', 160);
     const isTest = Boolean(body.isTest ?? body.alert?.isTest ?? false);
     const language = validateLanguage(body.language);
-    const langLabel = language === 'hi' ? 'Hindi (Devanagari script)' : language === 'de' ? 'German' : 'English';
+    const langMeta = SUPPORTED_LANGUAGES[language] || SUPPORTED_LANGUAGES.en;
+    const langLabel = langMeta.promptName;
     const householdJson = JSON.stringify(body.household || body.profile || {}).slice(0, 2000);
 
     if (!ai) {
@@ -1389,13 +1410,9 @@ Return valid JSON only:
     }
 
     const lang = validateLanguage(language);
-    const langLabel = lang === 'hi' ? 'Hindi (Devanagari script)' : lang === 'de' ? 'German' : 'English';
-    const fallbackUnknown =
-      lang === 'hi'
-        ? 'सरकारी चेतावनी में इसकी जानकारी नहीं है। स्थानीय आपातकालीन निर्देशों का पालन करें।'
-        : lang === 'de'
-        ? 'Dazu steht nichts in der amtlichen Warnung. Bitte folgen Sie den lokalen Notfallhinweisen.'
-        : 'I cannot answer that from the official alert. Follow local emergency instructions.';
+    const langMeta = SUPPORTED_LANGUAGES[lang] || SUPPORTED_LANGUAGES.en;
+    const langLabel = langMeta.promptName;
+    const fallbackUnknown = langMeta.unknownFallback;
 
     if (!ai) {
       return res.status(503).json({
@@ -1507,13 +1524,9 @@ Return JSON only:
     }
 
     const lang = validateLanguage(language);
-    const langLabel = lang === 'hi' ? 'Hindi (Devanagari script)' : lang === 'de' ? 'German' : 'English';
-    const defaultDisclaimer =
-      lang === 'hi'
-        ? 'यह केवल फ़ोटो पर आधारित प्रारंभिक सहायता है। यह सरकारी आपातकालीन मूल्यांकन या इंजीनियरिंग जाँच का विकल्प नहीं है।'
-        : lang === 'de'
-        ? 'Dies ist nur eine vorläufige Foto-Einschätzung und ersetzt keine amtliche Einsatzleitung oder statische Prüfung.'
-        : 'Preliminary visual guidance only. This does not replace official emergency responders or structural inspection.';
+    const langMeta = SUPPORTED_LANGUAGES[lang] || SUPPORTED_LANGUAGES.en;
+    const langLabel = langMeta.promptName;
+    const defaultDisclaimer = langMeta.photoDisclaimer;
 
     try {
       const startedAt = Date.now();
@@ -1602,7 +1615,7 @@ Return JSON only:
     }
 
     const lang = validateLanguage(language);
-    const langLabel = lang === 'hi' ? 'Hindi (Devanagari)' : lang === 'de' ? 'German' : 'English';
+    const langLabel = (SUPPORTED_LANGUAGES[lang] || SUPPORTED_LANGUAGES.en).promptName;
     const count = Math.min(20, Math.max(1, Number(householdCount) || 3));
 
     try {
@@ -1667,7 +1680,7 @@ Return JSON only:
         severity,
         audioFormat: 'audio/wav',
         ttsModel: MODELS.ttsPrimary,
-        voice: MODELS.ttsVoice,
+        voice: TTS_VOICE_BY_LANG[lang] || MODELS.ttsVoice,
         fallbackChime: true,
         repeatEverySeconds: severity === 'warning' ? 120 : 0,
       },

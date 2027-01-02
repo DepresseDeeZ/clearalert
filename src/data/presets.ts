@@ -85,7 +85,7 @@ export const CITY_PRESETS: CityPreset[] = [
     countryCode: 'JP',
     lat: 35.6762,
     lon: 139.6503,
-    defaultLang: 'en',
+    defaultLang: 'ja',
     officialAgency: 'UN/EC GDACS & USGS Seismic',
     agencyUrl: 'https://www.jma.go.jp/jma/indexe.html',
     coastal: true,
@@ -186,7 +186,7 @@ export function buildDemoPlan(
   const hasPets = profile.hasPets || profile.members.some((m) => m.role === 'pet');
 
   if (alert.id === 'clear') {
-    const clearCopy: Record<Language, ClearAlertPlan> = {
+    const clearCopy: Partial<Record<Language, ClearAlertPlan>> = {
       en: {
         headline: 'Everything is calm: good time for a quick readiness check.',
         plainSummary: 'There are no active official alerts for your area. Keep your emergency stock updated so your household stays ready.',
@@ -221,11 +221,11 @@ export function buildDemoPlan(
         ],
       },
     };
-    return clearCopy[lang];
+    return clearCopy[lang] || clearCopy.en!;
   }
 
   if (alert.id === 'tsunami') {
-    const map: Record<Language, ClearAlertPlan> = {
+    const map: Partial<Record<Language, ClearAlertPlan>> = {
       en: {
         headline: 'Move inland to higher ground right now: do not wait for your car.',
         plainSummary: `TEST SIMULATION: Based on the official coastal advisory for ${profile.city}, low-lying shoreline areas could experience sudden water surges. Leave on foot toward elevated shelter immediately.`,
@@ -266,11 +266,11 @@ export function buildDemoPlan(
         ],
       },
     };
-    return map[lang];
+    return map[lang] || map.en!;
   }
 
   if (alert.id === 'heatwave') {
-    const map: Record<Language, ClearAlertPlan> = {
+    const map: Partial<Record<Language, ClearAlertPlan>> = {
       en: {
         headline: 'Stay cool indoors from 11:00 to 17:00 and check on elderly family.',
         plainSummary: `TEST SIMULATION: Extreme heat is expected in ${profile.city}. Older adults, children, and pets dehydrate quickly, darken sun-facing rooms and drink water before you feel thirsty.`,
@@ -311,11 +311,11 @@ export function buildDemoPlan(
         ],
       },
     };
-    return map[lang];
+    return map[lang] || map.en!;
   }
 
   // Default: Flood warning (the flagship ClearAlert example!)
-  const floodMap: Record<Language, ClearAlertPlan> = {
+  const floodMap: Partial<Record<Language, ClearAlertPlan>> = {
     en: {
       headline: 'Water may reach low streets tonight. Move medicine & documents upstairs now.',
       plainSummary: `TEST SIMULATION: Heavy rainfall is filling drains in ${profile.city}. Avoid basements and underground garages, prepare your household go-bag, and check on anyone who has trouble walking.`,
@@ -446,7 +446,7 @@ export function buildDemoPlan(
       ],
     },
   };
-  return floodMap[lang];
+  return floodMap[lang] || floodMap.en!;
 }
 
 export function buildDefaultSupplies(profile: HouseholdProfile): SupplyItem[] {

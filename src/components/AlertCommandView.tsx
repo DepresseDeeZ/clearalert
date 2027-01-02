@@ -41,6 +41,7 @@ import {
   RefusedBadge,
   StatusBadge,
 } from './ui/PremiumUI';
+import { LucideActionButton } from './ui/LucideActionButton';
 
 interface AlertCommandViewProps {
   alert: OfficialAlert;
@@ -118,7 +119,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   const [ttsCached, setTtsCached] = useState(false);
   const [ttsLoading, setTtsLoading] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
-  const [ttsSourceLabel, setTtsSourceLabel] = useState<string>('Gemini 3.8 native voice (on tap)');
+  const [ttsSourceLabel, setTtsSourceLabel] = useState<string>('Natural voice (on tap)');
   const [expandedWhy, setExpandedWhy] = useState<Record<string, boolean>>({});
   const [showEvidence, setShowEvidence] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -613,15 +614,14 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
               Poll Feed
             </button>
           )}
-          <button
-            type="button"
+          <LucideActionButton
             onClick={onRefreshGemini}
             disabled={loadingPlan}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#818CF8]/25 bg-[#818CF8]/10 px-3 text-[12px] font-medium text-[#C7D2FE] hover:bg-[#818CF8]/15 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingPlan ? 'animate-spin' : ''}`} />
-            {copy.refreshGemini}
-          </button>
+            idleIcon={<RefreshCw className={`h-3.5 w-3.5 ${loadingPlan ? 'animate-spin' : ''}`} />}
+            idleLabel={copy.refreshGemini}
+            doneLabel="Updated"
+            className="h-8 rounded-lg border border-[#818CF8]/25 bg-[#818CF8]/10 px-3 text-[12px] font-medium text-[#C7D2FE] hover:bg-[#818CF8]/15"
+          />
         </div>
       </div>
 
@@ -1130,10 +1130,10 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
           <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.16] bg-[#09090B] px-4 py-6 text-center transition-colors hover:border-white/[0.28]">
             <Camera className="h-5 w-5 text-[#A1A1AA]" />
             <span className="mt-2 text-[13px] font-medium text-[#FAFAFA]">
-              {photoLoading ? 'Analyzing with Gemini...' : 'Select a scene photo'}
+              {photoLoading ? 'Checking scene...' : 'Select a scene photo'}
             </span>
             <span className="mt-0.5 text-[11.5px] text-[#71717A]">
-              JPG or PNG · analyzed via Gemini 3.5 Flash Lite
+              JPG or PNG · safety visual check
             </span>
             <input
               type="file"
@@ -1258,7 +1258,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             </div>
             {geminiEvidence.length === 0 ? (
               <p className="text-[12px] text-[#71717A]">
-                Trigger Re-run with Gemini, Ask about this alert, Listen, or Photo Check to record live call telemetry.
+                Trigger Refresh plan, Ask Blip, Listen, or Photo Check to record live call telemetry.
               </p>
             ) : (
               <div className="overflow-x-auto">

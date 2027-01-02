@@ -1,8 +1,10 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import {
   Activity,
   Bell,
   BookOpen,
+  Globe,
   HelpCircle,
   MapPin,
   Package,
@@ -34,11 +36,14 @@ import {
   SupplyItem,
 } from './lib/types';
 import { apiUrl } from './lib/apiBase';
-import { LANGUAGE_OPTIONS, UI_COPY } from './lib/i18n';
+import { UI_COPY } from './lib/i18n';
+import { countryToRegionalLang, getLanguageMeta } from './lib/languages';
 import { AlertCommandView } from './components/AlertCommandView';
 import type { AuthUser } from './components/AuthDialog';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { LandingPage } from './components/LandingPage';
+import { BlipAssistant } from './components/BlipAssistant';
+import { ThemeRippleToggle } from './components/ui/ThemeRippleToggle';
 import { MovingTabs } from './components/ui/AceternityPrimitives';
 import { supabase } from './lib/supabase';
 
@@ -170,8 +175,8 @@ export function App() {
           if (d.user.familyCode) setFamilyCode(d.user.familyCode);
           if (d.user.profile) setProfile(d.user.profile);
           if (Array.isArray(d.user.supplies)) setSupplies(d.user.supplies);
-          if (d.user.language === 'en' || d.user.language === 'hi' || d.user.language === 'de') {
-            setLanguage(d.user.language);
+          if (typeof d.user.language === 'string' && d.user.language.trim()) {
+            setLanguage(getLanguageMeta(d.user.language).code);
           }
           setAccountSyncStatus('Synced with account');
         } else {
@@ -548,6 +553,12 @@ export function App() {
   }, [activeAlert.id, language, city.id, geminiConfigured, showLanding]);
 
   const copy = UI_COPY[language];
+  const regionalLang: Language = useMemo(() => {
+    if (language !== 'en') return language;
+    return countryToRegionalLang(city.countryCode);
+  }, [language, city.countryCode]);
+  const regionalMeta = getLanguageMeta(regionalLang);
+  const blipPose = activeAlert.severity === 'warning' ? 'emergency' : activeAlert.severity === 'clear' ? 'calm' : 'advisory';
 
   const handleUpdateQty = (id: string, delta: number) => {
     setSupplies((prev) =>
@@ -623,19 +634,22 @@ export function App() {
 
   if (showLanding) {
     return (
-      <LandingPage
-        onLaunchApp={() => setShowLanding(false)}
-        liveTemp={telemetry?.weather?.temperatureC}
-        liveWind={telemetry?.weather?.windKmh}
-        liveRain={telemetry?.weather?.dailyRainMm}
-      />
+      <MotionConfig reducedMotion="user">
+        <LandingPage
+          onLaunchApp={() => setShowLanding(false)}
+          liveTemp={telemetry?.weather?.temperatureC}
+          liveWind={telemetry?.weather?.windKmh}
+          liveRain={telemetry?.weather?.dailyRainMm}
+        />
+      </MotionConfig>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090B] text-[#FAFAFA]">
-      {/* Command Center Top Bar: Location + Status + Language + Household Profile */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/90 backdrop-blur-xl">
+    <MotionConfig reducedMotion="user">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      {/* Command Center Top Bar: Liquid Glass rail with EN | Regional switch + Theme Ripple */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button
             onClick={() => setShowLanding(true)}
@@ -648,10 +662,10 @@ export function App() {
             />
             <div className="min-w-0 hidden sm:block">
               <div className="flex items-center gap-2.5">
-                <span className="font-semibold text-[15px] tracking-[-0.02em] text-[#FAFAFA]">
+                <span className="font-semibold text-[15px] tracking-[-0.02em] text-[var(--ink-primary)]">
                   ClearAlert
                 </span>
-                <span className="font-mono-data text-[11.5px] text-[#71717A]">
+                <span className="font-mono-data text-[11.5px] text-[var(--ink-muted)]">
                   {city.name}, {city.countryCode}
                 </span>
                 <span
@@ -665,7 +679,7 @@ export function App() {
                   {isOnline ? 'Online' : 'Offline'}
                 </span>
               </div>
-              <p className="hidden md:block text-[11.5px] text-[#71717A] truncate">
+              <p className="hidden md:block text-[11.5px] text-[var(--ink-muted)] truncate">
                 {copy.tagline}
               </p>
             </div>
@@ -674,29 +688,44 @@ export function App() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
               data-tour="lang-switch"
-              className="inline-flex rounded-lg border border-white/[0.08] bg-[#111113] p-0.5"
+              className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
               role="group"
               aria-label="Language"
             >
-              {LANGUAGE_OPTIONS.map((l) => (
-                <button
-                  key={l.code}
-                  onClick={() => setLanguage(l.code)}
-                  className={`min-h-[36px] min-w-[36px] rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
-                    language === l.code
-                      ? 'bg-[#FAFAFA] text-[#09090B]'
-                      : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  {l.code.toUpperCase()}
-                </button>
-              ))}
+              {(['en', regionalLang] as Language[]).map((code) => {
+                const label = code === 'en' ? 'EN' : regionalMeta.short;
+                return (
+                  <button
+                    key={code}
+                    onClick={() => setLanguage(code)}
+                    className={`min-h-[34px] min-w-[34px] rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                      language === code
+                        ? 'bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                    title={`Switch language to ${code === 'en' ? 'English' : regionalMeta.label}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                aria-label="Choose from all 20 languages"
+                title="All 20 languages"
+                className="min-h-[34px] min-w-[30px] inline-flex items-center justify-center rounded-md text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <Globe className="h-3.5 w-3.5" />
+              </button>
             </div>
+
+            <ThemeRippleToggle />
 
             <button
               onClick={() => setTutorialOpen(true)}
               aria-label="Open quick tour"
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer transition-colors"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Tour</span>
@@ -705,18 +734,18 @@ export function App() {
             <button
               data-tour="auth-btn"
               onClick={() => setAuthOpen(true)}
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
             >
-              <User className="h-3.5 w-3.5 text-[#A1A1AA]" />
+              <User className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
               <span className="hidden md:inline">{authUser ? authUser.displayName : 'Sign in'}</span>
             </button>
 
             <button
               data-tour="profile-btn"
               onClick={() => setProfileOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12.5px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
             >
-              <Settings2 className="h-3.5 w-3.5 text-[#A1A1AA]" />
+              <Settings2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
               <span className="hidden sm:inline">{copy.editProfile}</span>
               <span className="sm:hidden">{city.countryCode}</span>
             </button>
@@ -735,7 +764,7 @@ export function App() {
           </div>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute right-4 top-0 bottom-3 w-10 bg-gradient-to-l from-[#09090B] to-transparent sm:hidden"
+            className="pointer-events-none absolute right-4 top-0 bottom-3 w-10 bg-gradient-to-l from-[var(--bg-canvas)] to-transparent sm:hidden"
           />
         </div>
       </header>
@@ -844,14 +873,27 @@ export function App() {
         </Suspense>
       </main>
 
-      <footer className="border-t border-white/[0.08] bg-[#09090B] py-5 mt-10">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#71717A]">
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-5 mt-10">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[var(--ink-muted)]">
           <span>
-            <strong className="font-medium text-[#A1A1AA]">ClearAlert</strong> · Official warnings only · Never replaces emergency responders
+            <strong className="font-medium text-[var(--ink-secondary)]">ClearAlert</strong> · Official warnings only · Never replaces emergency responders
           </span>
           <span>NOAA NWS · DWD BrightSky · UN/EC GDACS · USGS · Open-Meteo · Google Maps</span>
         </div>
       </footer>
+
+      <BlipAssistant
+        language={language}
+        regionalLang={regionalLang}
+        onToggleLanguage={setLanguage}
+        alertTitle={activeAlert.title}
+        officialText={activeAlert.officialText}
+        source={activeAlert.source}
+        household={profile.members}
+        severityPose={blipPose}
+        onOpenMap={() => setActiveTab('map')}
+        onStartTour={() => setTutorialOpen(true)}
+      />
 
       <Suspense fallback={null}>
         {profileOpen && (
@@ -895,6 +937,7 @@ export function App() {
         onSelectTab={setActiveTab}
       />
     </div>
+    </MotionConfig>
   );
 }
 

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Globe, MapPin, UserCheck, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Globe, MapPin, Search, UserCheck, X } from 'lucide-react';
 import { CityPreset, HouseholdProfile, Language, MobilityLevel } from '../lib/types';
 import { LANGUAGE_OPTIONS } from '../lib/i18n';
 
@@ -37,6 +37,18 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   const [medicalConditions, setMedicalConditions] = React.useState(profile.medicalConditions || '');
   const [mobilityNotes, setMobilityNotes] = React.useState(profile.mobilityNotes);
   const [lang, setLang] = React.useState<Language>(language);
+  const [langQuery, setLangQuery] = React.useState('');
+
+  const filteredLanguages = useMemo(() => {
+    const q = langQuery.trim().toLowerCase();
+    if (!q) return LANGUAGE_OPTIONS;
+    return LANGUAGE_OPTIONS.filter(
+      (l) =>
+        l.label.toLowerCase().includes(q) ||
+        l.native.toLowerCase().includes(q) ||
+        l.code.toLowerCase().includes(q)
+    );
+  }, [langQuery]);
 
   useEffect(() => {
     setCityId(profile.cityId);
@@ -144,24 +156,37 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
             </div>
           </div>
 
-          {/* Language */}
+          {/* Language (20 global voices) */}
           <div>
-            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[#A1A1AA] mb-2">
-              <Globe className="h-3.5 w-3.5" /> Language (Text &amp; Voice)
+            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)] mb-2">
+              <Globe className="h-3.5 w-3.5" /> Language (20 global text &amp; voice packs)
             </label>
-            <div className="grid grid-cols-3 gap-2">
-              {LANGUAGE_OPTIONS.map((l) => (
+            <div className="relative mb-2">
+              <Search className="h-3.5 w-3.5 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={langQuery}
+                onChange={(e) => setLangQuery(e.target.value)}
+                placeholder="Search Japanese, Spanish, Hindi, Arabic..."
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pl-9 pr-3 py-2 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto pr-1">
+              {filteredLanguages.map((l) => (
                 <button
                   key={l.code}
                   type="button"
                   onClick={() => setLang(l.code)}
-                  className={`rounded-xl border py-2.5 text-center text-[13.5px] font-medium cursor-pointer transition-colors ${
+                  className={`rounded-xl border px-2 py-2 text-left cursor-pointer transition-colors ${
                     lang === l.code
-                      ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'
-                      : 'border-white/[0.08] bg-[#161618] text-[#E4E4E7] hover:border-white/[0.18]'
+                      ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-canvas)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  {l.native}
+                  <div className="text-[12.5px] font-semibold truncate">{l.native}</div>
+                  <div className={`text-[10.5px] ${lang === l.code ? 'opacity-80' : 'text-[var(--ink-muted)]'}`}>
+                    {l.code.toUpperCase()} · {l.label}
+                  </div>
                 </button>
               ))}
             </div>

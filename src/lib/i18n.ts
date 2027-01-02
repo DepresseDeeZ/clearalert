@@ -1,13 +1,11 @@
+import { LANGUAGES } from './languages';
 import { Language } from './types';
 
-export const LANGUAGE_OPTIONS: { code: Language; label: string; native: string; bcp47: string }[] = [
-  { code: 'en', label: 'English', native: 'English', bcp47: 'en-US' },
-  { code: 'hi', label: 'Hindi', native: 'हिन्दी', bcp47: 'hi-IN' },
-  { code: 'de', label: 'German', native: 'Deutsch', bcp47: 'de-DE' },
-];
+export const LANGUAGE_OPTIONS: { code: Language; label: string; native: string; bcp47: string }[] =
+  LANGUAGES.map((l) => ({ code: l.code, label: l.label, native: l.native, bcp47: l.bcp47 }));
 
-export const UI_COPY: Record<
-  Language,
+export const BASE_UI_COPY: Record<
+  'en' | 'hi' | 'de',
   {
     tagline: string;
     tabs: {
@@ -55,7 +53,7 @@ export const UI_COPY: Record<
     clearAlertLabel: 'ClearAlert Action Plan',
     speakBtn: 'Listen in English',
     stopBtn: 'Stop Voice',
-    refreshGemini: 'Re-run with Gemini',
+    refreshGemini: 'Refresh plan',
     countdownLabel: 'Action window',
     emergencyNumbers: 'Verified emergency numbers',
     navigateGoogleMaps: 'Navigate in Google Maps',
@@ -133,3 +131,19 @@ export const UI_COPY: Record<
     allClearTitle: 'Derzeit keine aktiven amtlichen Notfallwarnungen.',
   },
 };
+
+export function getUiCopy(lang: Language) {
+  if (lang === 'hi') return BASE_UI_COPY.hi;
+  if (lang === 'de') return BASE_UI_COPY.de;
+  return BASE_UI_COPY.en;
+}
+
+export const UI_COPY: Record<Language, (typeof BASE_UI_COPY)['en']> = new Proxy(
+  BASE_UI_COPY as Record<Language, (typeof BASE_UI_COPY)['en']>,
+  {
+    get(target, prop: string) {
+      if (prop in target) return target[prop as 'en' | 'hi' | 'de'];
+      return target.en;
+    },
+  }
+);

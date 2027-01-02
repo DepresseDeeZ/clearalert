@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import NumberFlow from '@number-flow/react';
 import {
   ChevronDown,
   ChevronUp,
@@ -197,7 +198,9 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
               </div>
               <div className="mt-1 flex items-baseline gap-3">
                 <span className="font-mono-data text-[48px] font-light leading-none tracking-[-0.04em] text-white">
-                  {weather ? fmt(weather.temperatureC, 1, '°C') : '--'}
+                  {weather && typeof weather.temperatureC === 'number' ? (
+                    <NumberFlow value={Number(weather.temperatureC.toFixed(1))} suffix="°C" />
+                  ) : '--'}
                 </span>
                 <span className="text-[14px] text-zinc-400">
                   {weather ? `Feels ${fmt(weather.apparentC, 1, '°')}` : 'No live reading returned'}
@@ -212,7 +215,9 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
               <Wind className="h-4 w-4 text-zinc-400" />
               <div>
                 <div className="font-mono-data text-[14.5px] font-semibold text-white">
-                  {weather ? fmt(weather.windKmh, 0, ' km/h') : 'Unavailable'}
+                  {weather && typeof weather.windKmh === 'number' ? (
+                    <NumberFlow value={Math.round(weather.windKmh)} suffix=" km/h" />
+                  ) : 'Unavailable'}
                 </div>
                 <div className="text-[11.5px] text-zinc-500">
                   {weather ? `Gusts ${fmt(weather.gustsKmh, 0, ' km/h')}` : 'Wind'}
@@ -223,7 +228,9 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
               <Droplets className="h-4 w-4 text-blue-400" />
               <div>
                 <div className="font-mono-data text-[14.5px] font-semibold text-white">
-                  {weather && typeof weather.humidityPct === 'number' ? `${Math.round(weather.humidityPct)}%` : 'Unavailable'}
+                  {weather && typeof weather.humidityPct === 'number' ? (
+                    <NumberFlow value={Math.round(weather.humidityPct)} suffix="%" />
+                  ) : 'Unavailable'}
                 </div>
                 <div className="text-[11.5px] text-zinc-500">Humidity</div>
               </div>
