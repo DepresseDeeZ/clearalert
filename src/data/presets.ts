@@ -98,23 +98,20 @@ export const CITY_PRESETS: CityPreset[] = [
 ];
 
 export const DEFAULT_PROFILE: HouseholdProfile = {
+  name: '',
   cityId: 'germany',
   city: 'Germany',
-  age: 26,
-  hasPets: true,
+  age: 0,
+  hasPets: false,
   livingAlone: false,
-  mobilityLevel: 'limited',
-  medicalConditions: 'Daily heart medication (elderly household member)',
-  ageGroups: ['adult', 'elderly', 'child'],
-  mobilityNotes: 'Grandmother uses a walker and lives on the ground floor.',
-  lastStockCheck: new Date(Date.now() - 22 * 24 * 60 * 60 * 1000).toISOString(),
+  mobilityLevel: 'independent',
+  medicalConditions: '',
+  ageGroups: [],
+  mobilityNotes: '',
+  lastStockCheck: new Date().toISOString(),
   checkIntervalDays: 30,
-  members: [
-    { id: 'm1', name: 'Umang (You)', role: 'self', age: 26, note: 'Primary household contact', status: 'safe', updatedAt: new Date().toISOString() },
-    { id: 'm2', name: 'Dadi (Grandma)', role: 'elderly', age: 74, note: 'Needs heart meds + walker', status: 'pending', updatedAt: new Date().toISOString() },
-    { id: 'm3', name: 'Aarav', role: 'child', age: 7, note: 'Spare clothes & comfort item', status: 'safe', updatedAt: new Date().toISOString() },
-    { id: 'm4', name: 'Milo (Dog)', role: 'pet', age: 4, note: 'Leash + 3 days kibble', status: 'pending', updatedAt: new Date().toISOString() },
-  ],
+  onboardingCompleted: false,
+  members: [],
 };
 
 export function getOfficialAlert(scenario: HazardScenarioId, city: CityPreset): OfficialAlert {
@@ -184,6 +181,7 @@ export function buildDemoPlan(
   const hasElderly = profile.members.some((m) => m.role === 'elderly');
   const hasChild = profile.members.some((m) => m.role === 'child');
   const hasPets = profile.hasPets || profile.members.some((m) => m.role === 'pet');
+  const peopleCount = Math.max(1, profile.members.filter((m) => m.role !== 'pet').length);
 
   if (alert.id === 'clear') {
     const clearCopy: Partial<Record<Language, ClearAlertPlan>> = {
@@ -194,7 +192,7 @@ export function buildDemoPlan(
         mode: 'demo',
         model: 'local-deterministic-engine',
         steps: [
-          { id: 'c1', title: 'Review emergency water & food', detail: `Ensure at least ${profile.members.length * 9} L of sealed drinking water is stored.`, priority: 'prepare', forWho: 'Whole household', suppliesToGrab: ['Water bottles', 'Canned food'] },
+          { id: 'c1', title: 'Review emergency water & food', detail: `Ensure at least ${peopleCount * 9} L of sealed drinking water is stored.`, priority: 'prepare', forWho: 'Whole household', suppliesToGrab: ['Water bottles', 'Canned food'] },
           { id: 'c2', title: 'Check phone & power bank charge', detail: 'Keep backup batteries topped up to 80%+ for unexpected outages.', priority: 'prepare', forWho: 'Everyone', suppliesToGrab: ['Power bank', 'Flashlight'] },
         ],
       },
@@ -205,7 +203,7 @@ export function buildDemoPlan(
         mode: 'demo',
         model: 'local-deterministic-engine',
         steps: [
-          { id: 'c1', title: 'पानी और राशन जांचें', detail: `परिवार के लिए कम से कम ${profile.members.length * 9} लीटर पीने का पानी रखें।`, priority: 'prepare', forWho: 'पूरा परिवार', suppliesToGrab: ['पीने का पानी', 'सूखा राशन'] },
+          { id: 'c1', title: 'पानी और राशन जांचें', detail: `परिवार के लिए कम से कम ${peopleCount * 9} लीटर पीने का पानी रखें।`, priority: 'prepare', forWho: 'पूरा परिवार', suppliesToGrab: ['पीने का पानी', 'सूखा राशन'] },
           { id: 'c2', title: 'पावर बैंक और टॉर्च चार्ज रखें', detail: 'बिजली कटने की स्थिति के लिए बैकअप बैटरी तैयार रखें।', priority: 'prepare', forWho: 'सभी सदस्य', suppliesToGrab: ['पावर बैंक', 'टॉर्च'] },
         ],
       },
@@ -216,7 +214,7 @@ export function buildDemoPlan(
         mode: 'demo',
         model: 'local-deterministic-engine',
         steps: [
-          { id: 'c1', title: 'Wasservorrat prüfen', detail: `Halten Sie mindestens ${profile.members.length * 9} Liter Trinkwasser bereit.`, priority: 'prepare', forWho: 'Gesamter Haushalt', suppliesToGrab: ['Trinkwasser', 'Haltbare Lebensmittel'] },
+          { id: 'c1', title: 'Wasservorrat prüfen', detail: `Halten Sie mindestens ${peopleCount * 9} Liter Trinkwasser bereit.`, priority: 'prepare', forWho: 'Gesamter Haushalt', suppliesToGrab: ['Trinkwasser', 'Haltbare Lebensmittel'] },
           { id: 'c2', title: 'Powerbank & Taschenlampe laden', detail: 'Für unerwartete Stromausfälle Backup-Akkus voll geladen halten.', priority: 'prepare', forWho: 'Alle', suppliesToGrab: ['Powerbank', 'Taschenlampe'] },
         ],
       },
@@ -279,7 +277,7 @@ export function buildDemoPlan(
         model: 'local-deterministic-engine',
         steps: [
           { id: 'h1', title: 'Cool & shade living rooms', detail: 'Close curtains and blinds on sun-facing windows. Open windows only after sunset.', priority: 'now', forWho: 'Whole household', suppliesToGrab: ['Wet towels', 'Fan'] },
-          { id: 'h2', title: 'Set hourly hydration reminders', detail: hasElderly ? 'Offer Grandma small glasses of water every hour, heat dampens thirst signals.' : 'Drink water steadily even if not thirsty; avoid heavy caffeine.', priority: 'now', forWho: hasElderly ? 'Elderly member' : 'Everyone', suppliesToGrab: ['Water bottles', 'Electrolytes / ORS'] },
+          { id: 'h2', title: 'Set hourly hydration reminders', detail: hasElderly ? 'Offer older household members small glasses of water every hour; heat dampens thirst signals.' : 'Drink water steadily even if not thirsty; avoid heavy caffeine.', priority: 'now', forWho: hasElderly ? 'Elderly member' : 'Everyone', suppliesToGrab: ['Water bottles', 'Electrolytes / ORS'] },
           { id: 'h3', title: hasChild ? 'Cancel outdoor play until evening' : 'Limit outdoor errands', detail: hasChild ? 'Switch to quiet indoor activities and dress kids in light cotton.' : 'Reschedule errands before 10:00 or after 18:00.', priority: 'soon', forWho: hasChild ? 'Children' : 'Adults', suppliesToGrab: ['Sun hat', 'Light cotton clothes'] },
           { id: 'h4', title: hasPets ? 'Protect pets from hot pavement' : 'Check on neighbors', detail: hasPets ? 'Refill cool water bowls and avoid midday walks on asphalt.' : 'Message nearby neighbors who live alone.', priority: 'prepare', forWho: hasPets ? 'Pets' : 'Neighbors', suppliesToGrab: ['Cool water bowl'] },
         ],
@@ -292,7 +290,7 @@ export function buildDemoPlan(
         model: 'local-deterministic-engine',
         steps: [
           { id: 'h1', title: 'कमरे को धूप से बचाएँ', detail: 'धूप वाली खिड़कियों पर पर्दे बंद रखें। शाम के बाद ही हवा आने के लिए खिड़कियाँ खोलें।', priority: 'now', forWho: 'पूरा परिवार', suppliesToGrab: ['गीला तौलिया', 'पंखा'] },
-          { id: 'h2', title: 'हर घंटे पानी पिएँ', detail: hasElderly ? 'दादी को हर घंटे थोड़ा-थोड़ा पानी और ओआरएस दें।' : 'प्यास न लगने पर भी पानी पीते रहें।', priority: 'now', forWho: hasElderly ? 'बुज़ुर्ग सदस्य' : 'सभी सदस्य', suppliesToGrab: ['पीने का पानी', 'ओआरएस / इलेक्ट्रोलाइट'] },
+          { id: 'h2', title: 'हर घंटे पानी पिएँ', detail: hasElderly ? 'बुज़ुर्ग सदस्यों को हर घंटे थोड़ा-थोड़ा पानी और ओआरएस दें।' : 'प्यास न लगने पर भी पानी पीते रहें।', priority: 'now', forWho: hasElderly ? 'बुज़ुर्ग सदस्य' : 'सभी सदस्य', suppliesToGrab: ['पीने का पानी', 'ओआरएस / इलेक्ट्रोलाइट'] },
           { id: 'h3', title: hasChild ? 'बच्चों को दोपहर में बाहर न भेजें' : 'काम सुबह या शाम में करें', detail: hasChild ? 'हल्के सूती कपड़े पहनाएँ और घर के अंदर शांत खेल खेलें।' : 'बाहर के काम सुबह 10 से पहले या शाम 6 के बाद करें।', priority: 'soon', forWho: hasChild ? 'बच्चे' : 'वयस्क', suppliesToGrab: ['टोपी', 'सूती कपड़े'] },
           { id: 'h4', title: hasPets ? 'पालतू जानवर को ठंडा पानी दें' : 'पड़ोसियों का हाल पूछें', detail: hasPets ? 'दोपहर में गर्म सड़क पर टहलाने से बचें।' : 'अकेले रहने वाले बुज़ुर्ग पड़ोसियों को कॉल करें।', priority: 'prepare', forWho: hasPets ? 'पालतू जानवर' : 'पड़ोसी', suppliesToGrab: ['पानी का कटोरा'] },
         ],
@@ -328,7 +326,7 @@ export function buildDemoPlan(
           title: 'Move medicines & documents upstairs',
           detail: 'Put passports, insurance papers, prescriptions, and chargers in a waterproof bag on an upper floor.',
           priority: 'now',
-          forWho: hasElderly ? 'Grandma & Household' : 'Whole household',
+          forWho: hasElderly ? 'Elderly member & Household' : 'Whole household',
           suppliesToGrab: ['ID / documents bag', 'Prescription medicines', 'Phone charger'],
         },
         {
@@ -343,7 +341,7 @@ export function buildDemoPlan(
           id: 'f3',
           title: hasElderly ? 'Help mobility-limited members early' : 'Confirm family meeting point',
           detail: hasElderly
-            ? 'Move Grandma to an upper room or check the Safe Map now, do not wait until water enters the street.'
+            ? 'Move elderly or mobility-limited members to an upper room or check the Safe Map now, before water enters the street.'
             : 'Ask every family member to tap "I\'m safe" so you know where everyone is.',
           priority: 'soon',
           forWho: hasElderly ? 'Elderly member' : 'Family members',
@@ -352,7 +350,7 @@ export function buildDemoPlan(
         {
           id: 'f4',
           title: hasChild || hasPets ? 'Pack dry clothes, water & pet gear' : 'Top up clean drinking water',
-          detail: `Keep sealed water (${profile.members.length * 9} L for 72h), dry snacks,${hasChild ? ' spare clothes for kids,' : ''}${hasPets ? ' and leash + pet food' : ''} ready beside the exit.`,
+          detail: `Keep sealed water (${peopleCount * 9} L for 72h), dry snacks,${hasChild ? ' spare clothes for kids,' : ''}${hasPets ? ' and leash + pet food' : ''} ready beside the exit.`,
           priority: 'prepare',
           forWho: hasChild && hasPets ? 'Children & pets' : hasPets ? 'Pets' : 'Household',
           suppliesToGrab: ['Drinking water', 'Dry food', ...(hasPets ? ['Pet leash', 'Kibble'] : [])],
@@ -371,7 +369,7 @@ export function buildDemoPlan(
           title: 'दवाइयाँ और ज़रूरी कागज़ात ऊपर रखें',
           detail: 'आधार/पासपोर्ट, बीमे के कागज़, रोज़ की दवाइयाँ और चार्जर वाटरप्रूफ बैग में ऊपरी मंज़िल पर रखें।',
           priority: 'now',
-          forWho: hasElderly ? 'दादी और पूरा परिवार' : 'पूरा परिवार',
+          forWho: hasElderly ? 'बुज़ुर्ग और पूरा परिवार' : 'पूरा परिवार',
           suppliesToGrab: ['ज़रूरी कागज़ात', 'दवाइयाँ', 'चार्जर'],
         },
         {
@@ -386,7 +384,7 @@ export function buildDemoPlan(
           id: 'f3',
           title: hasElderly ? 'बुज़ुर्गों को समय रहते सुरक्षित करें' : 'परिवार का मिलन स्थान तय करें',
           detail: hasElderly
-            ? 'सड़क पर पानी आने का इंतज़ार न करें: दादी को ऊपर के कमरे में या नज़दीकी आश्रय में ले जाएँ।'
+            ? 'सड़क पर पानी आने का इंतज़ार न करें: बुज़ुर्ग सदस्यों को ऊपर के कमरे में या नज़दीकी आश्रय में ले जाएँ।'
             : 'सभी सदस्यों से "मैं सुरक्षित हूँ" स्टेटस अपडेट करवाएँ।',
           priority: 'soon',
           forWho: hasElderly ? 'बुज़ुर्ग सदस्य' : 'परिवार',
@@ -395,7 +393,7 @@ export function buildDemoPlan(
         {
           id: 'f4',
           title: 'पानी, सूखे कपड़े और पेट सामान तैयार रखें',
-          detail: `72 घंटे के लिए कम से कम ${profile.members.length * 9} लीटर साफ़ पानी और सूखा खाना दरवाज़े के पास रखें।`,
+          detail: `72 घंटे के लिए कम से कम ${peopleCount * 9} लीटर साफ़ पानी और सूखा खाना दरवाज़े के पास रखें।`,
           priority: 'prepare',
           forWho: hasChild || hasPets ? 'बच्चे और पालतू जानवर' : 'परिवार',
           suppliesToGrab: ['पीने का पानी', 'सूखा राशन', ...(hasPets ? ['पट्टा', 'पेट फ़ूड'] : [])],
@@ -414,7 +412,7 @@ export function buildDemoPlan(
           title: 'Medikamente & Dokumente sichern',
           detail: 'Ausweise, Versicherungen, wichtige Medikamente und Ladegeräte wasserdicht in ein oberes Stockwerk bringen.',
           priority: 'now',
-          forWho: hasElderly ? 'Oma & Haushalt' : 'Gesamter Haushalt',
+          forWho: hasElderly ? 'Ältere Person & Haushalt' : 'Gesamter Haushalt',
           suppliesToGrab: ['Dokumentenmappe', 'Medikamente', 'Ladegerät'],
         },
         {
@@ -429,7 +427,7 @@ export function buildDemoPlan(
           id: 'f3',
           title: hasElderly ? 'Mobilitätseingeschränkte früh begleiten' : 'Treffpunkt bestätigen',
           detail: hasElderly
-            ? 'Nicht warten, bis Wasser auf der Straße steht: Oma rechtzeitig nach oben bringen oder Schutzort öffnen.'
+            ? 'Nicht warten, bis Wasser auf der Straße steht: ältere Personen rechtzeitig nach oben bringen oder Schutzort öffnen.'
             : 'Alle Familienmitglieder sollen kurz „Ich bin sicher“ antippen.',
           priority: 'soon',
           forWho: hasElderly ? 'Ältere Person' : 'Familie',
@@ -438,7 +436,7 @@ export function buildDemoPlan(
         {
           id: 'f4',
           title: '72h-Notvorrat griffbereit halten',
-          detail: `Mindestens ${profile.members.length * 9} Liter Trinkwasser, trockene Snacks${hasPets ? ' und Haustierfutter' : ''} bereitstellen.`,
+          detail: `Mindestens ${peopleCount * 9} Liter Trinkwasser, trockene Snacks${hasPets ? ' und Haustierfutter' : ''} bereitstellen.`,
           priority: 'prepare',
           forWho: hasChild || hasPets ? 'Kinder & Haustier' : 'Haushalt',
           suppliesToGrab: ['Trinkwasser', 'Konserven', ...(hasPets ? ['Leine', 'Futter'] : [])],
@@ -452,15 +450,15 @@ export function buildDemoPlan(
 export function buildDefaultSupplies(profile: HouseholdProfile): SupplyItem[] {
   const people = Math.max(1, profile.members.filter((m) => m.role !== 'pet').length);
   const items: SupplyItem[] = [
-    { id: 's-water', name: 'Drinking Water (sealed)', category: 'water', have: people * 6, target: people * 9, unit: 'L', expiresAt: '2027-09-01' },
-    { id: 's-food', name: 'Ready-to-eat / Canned Food', category: 'food', have: people * 3, target: people * 6, unit: 'cans', expiresAt: '2027-06-15' },
-    { id: 's-meds', name: 'Prescription Meds & First Aid', category: 'medical', have: 1, target: 2, unit: 'kits', expiresAt: '2027-03-01' },
-    { id: 's-power', name: 'Power Bank & Charged Batteries', category: 'power', have: 1, target: 2, unit: 'units' },
-    { id: 's-light', name: 'Flashlight / Headlamp', category: 'power', have: 2, target: 2, unit: 'pcs' },
-    { id: 's-docs', name: 'Waterproof ID & Insurance Folder', category: 'documents', have: 1, target: 1, unit: 'folder' },
+    { id: 's-water', name: 'Drinking Water (sealed)', category: 'water', have: 0, target: people * 9, unit: 'L' },
+    { id: 's-food', name: 'Ready-to-eat / Canned Food', category: 'food', have: 0, target: people * 6, unit: 'cans' },
+    { id: 's-meds', name: 'Prescription Meds & First Aid', category: 'medical', have: 0, target: Math.max(1, people), unit: 'kits' },
+    { id: 's-power', name: 'Power Bank & Charged Batteries', category: 'power', have: 0, target: 2, unit: 'units' },
+    { id: 's-light', name: 'Flashlight / Headlamp', category: 'power', have: 0, target: 2, unit: 'pcs' },
+    { id: 's-docs', name: 'Waterproof ID & Insurance Folder', category: 'documents', have: 0, target: 1, unit: 'folder' },
   ];
   if (profile.hasPets || profile.members.some((m) => m.role === 'pet')) {
-    items.push({ id: 's-pet', name: 'Pet Food & Spare Leash', category: 'pets', have: 2, target: 3, unit: 'days', expiresAt: '2027-04-20' });
+    items.push({ id: 's-pet', name: 'Pet Food & Spare Leash', category: 'pets', have: 0, target: 3, unit: 'days' });
   }
   return items;
 }

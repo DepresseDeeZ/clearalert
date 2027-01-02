@@ -28,8 +28,9 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   onSave,
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [name, setName] = React.useState(profile.name || '');
   const [cityId, setCityId] = React.useState(profile.cityId);
-  const [age, setAge] = React.useState(String(profile.age));
+  const [age, setAge] = React.useState(profile.age > 0 ? String(profile.age) : '');
   const [hasPets, setHasPets] = React.useState(profile.hasPets);
   const [livingAlone, setLivingAlone] = React.useState(Boolean(profile.livingAlone));
   const [mobilityLevel, setMobilityLevel] = React.useState<MobilityLevel>(
@@ -55,8 +56,9 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   }, [langQuery]);
 
   useEffect(() => {
+    setName(profile.name || '');
     setCityId(profile.cityId);
-    setAge(String(profile.age));
+    setAge(profile.age > 0 ? String(profile.age) : '');
     setHasPets(profile.hasPets);
     setLivingAlone(Boolean(profile.livingAlone));
     setMobilityLevel(profile.mobilityLevel || 'independent');
@@ -100,9 +102,10 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
     const chosenCity = isGps ? customLocation! : (cities.find((c) => c.id === cityId) || cities[0]);
     onSave(
       {
+        name: name.trim(),
         cityId: chosenCity.id,
         city: chosenCity.name === chosenCity.country ? chosenCity.country : `${chosenCity.name}, ${chosenCity.country}`,
-        age: Number(age) || 26,
+        age: Number(age) > 0 ? Number(age) : 0,
         hasPets,
         livingAlone,
         mobilityLevel,
@@ -271,6 +274,18 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
             </div>
           </div>
 
+          {/* Name */}
+          <div>
+            <label className="block text-[12px] font-medium text-[#A1A1AA] mb-1">Your Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter your name"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3.5 py-2 text-[13.5px] text-[#FAFAFA] placeholder:text-[#71717A]"
+            />
+          </div>
+
           {/* Age + Living Alone + Pets */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
@@ -280,6 +295,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
                 min={1}
                 max={120}
                 value={age}
+                placeholder="Age"
                 onChange={(e) => setAge(e.target.value)}
                 className="w-full rounded-xl border border-white/[0.08] bg-[#09090B] px-3 py-2 text-[13.5px] font-mono-data text-[#FAFAFA]"
               />

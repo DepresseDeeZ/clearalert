@@ -35,6 +35,7 @@ export interface CityPreset {
 }
 
 export interface HouseholdProfile {
+  name?: string;
   cityId: CityPreset['id'];
   city: string;
   age: number;
@@ -49,6 +50,7 @@ export interface HouseholdProfile {
   checkIntervalDays: 30 | 90;
   customLocation?: CityPreset;
   locationManual?: boolean;
+  onboardingCompleted?: boolean;
 }
 
 export interface OfficialAlert {

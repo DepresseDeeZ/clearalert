@@ -128,7 +128,7 @@ const STEPS: TourStep[] = [
     tab: 'family',
     target: 'family-room',
     title: 'Sync status with your family room code',
-    press: 'Enter a shared code (like CA-4829), tap Join code, then tap Sync room.',
+    press: 'Enter your 6-character room code, tap Join code, then tap Sync room.',
     happens: 'Links phones and laptops to the same family check-in room so everyone sees Safe and Need help updates.',
     see: 'The sync status line confirms when the room last updated from the server.',
   },

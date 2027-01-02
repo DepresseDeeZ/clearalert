@@ -125,7 +125,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
             type="text"
             value={joinInput}
             onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
-            placeholder="CA-4829"
+            placeholder="e.g. CA-7X2P"
             maxLength={12}
             className="h-10 w-32 rounded-lg border border-white/[0.10] bg-[#09090B] px-3 font-mono-data text-[12.5px] text-[#FAFAFA]"
           />
@@ -142,7 +142,15 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <SpotlightCard className="p-5 lg:col-span-8">
           <div className="divide-y divide-white/[0.07] border-t border-b border-white/[0.07]">
-            {members.map((m) => (
+            {members.length === 0 ? (
+              <div className="py-10 px-4 text-center space-y-2">
+                <Users className="h-6 w-6 text-zinc-500 mx-auto" />
+                <p className="text-[14px] font-medium text-zinc-200">No household members added yet</p>
+                <p className="text-[12.5px] text-zinc-500 max-w-sm mx-auto">
+                  Add yourself or family members on the right to track safety check-ins and calculate 72-hour supplies.
+                </p>
+              </div>
+            ) : members.map((m) => (
               <div
                 key={m.id}
                 className="flex flex-col justify-between gap-4 py-4 sm:flex-row sm:items-center"
@@ -189,15 +197,13 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
                   >
                     Need help
                   </button>
-                  {members.length > 1 && (
-                    <button
-                      onClick={() => onRemoveMember(m.id)}
-                      aria-label={`Remove ${m.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-red-400 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                  <button
+                    onClick={() => onRemoveMember(m.id)}
+                    aria-label={`Remove ${m.name}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-red-400 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             ))}

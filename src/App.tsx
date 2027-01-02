@@ -47,6 +47,7 @@ import { BlipAssistant } from './components/BlipAssistant';
 import { ThemeRippleToggle } from './components/ui/ThemeRippleToggle';
 import { MovingTabs } from './components/ui/AceternityPrimitives';
 import { supabase } from './lib/supabase';
+import { generateFamilyCode, loadUserCloudData, saveUserCloudState } from './lib/supabaseSync';
 
 const SafeMapView = lazy(() => import('./components/SafeMapView').then((m) => ({ default: m.SafeMapView })));
 const SuppliesView = lazy(() => import('./components/SuppliesView').then((m) => ({ default: m.SuppliesView })));
@@ -55,14 +56,18 @@ const FamilyView = lazy(() => import('./components/FamilyView').then((m) => ({ d
 const GuidesView = lazy(() => import('./components/GuidesView').then((m) => ({ default: m.GuidesView })));
 const ProfileDialog = lazy(() => import('./components/ProfileDialog').then((m) => ({ default: m.ProfileDialog })));
 const AuthDialog = lazy(() => import('./components/AuthDialog').then((m) => ({ default: m.AuthDialog })));
+const HouseholdOnboardingDialog = lazy(() =>
+  import('./components/HouseholdOnboardingDialog').then((m) => ({ default: m.HouseholdOnboardingDialog }))
+);
 
 type TabId = 'alert' | 'map' | 'supplies' | 'monitor' | 'guides' | 'family';
 
-const STORAGE_KEY = 'clearalert_state_v2';
+const STORAGE_KEY = 'clearalert_state_v3';
 
 interface SavedState {
   profile?: HouseholdProfile;
   language?: Language;
+  familyCode?: string;
   supplies?: SupplyItem[];
   cachedAlert?: OfficialAlert;
   cachedPlan?: ClearAlertPlan;
@@ -71,7 +76,7 @@ interface SavedState {
 
 function loadSavedState(): SavedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('clearalert_state_v1');
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as SavedState;
     if (parsed?.profile?.cityId === 'paderborn') {
@@ -102,9 +107,11 @@ export function App() {
     }
   });
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [accountSyncStatus, setAccountSyncStatus] = useState<string>('Synced locally');
+  const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [accountSyncStatus, setAccountSyncStatus] = useState<string>('Local only');
   const [tutorialOpen, setTutorialOpen] = useState(false);
-  const [familyCode, setFamilyCode] = useState<string>('CA-4829');
+  const [familyCode, setFamilyCode] = useState<string>(() => initial.familyCode || generateFamilyCode());
   const [familySyncStatus, setFamilySyncStatus] = useState<string>('Ready to sync');
   const [familySyncing, setFamilySyncing] = useState(false);
 
@@ -276,31 +283,128 @@ export function App() {
     }
   }, []);
 
-  // Listen to Supabase Google OAuth sessions when configured
+  // Listen to Supabase Google OAuth sessions & hydrate/onboard per-user cloud data
   useEffect(() => {
     if (!supabase) return;
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        const u = session.user;
-        const displayName =
-          String(u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0] || 'User');
+    let active = true;
+
+    const handleSessionUser = async (u: {
+      id: string;
+      email?: string;
+      user_metadata?: Record<string, unknown>;
+    }) => {
+      if (!active) return;
+      const metaName = String(
+        u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0] || 'User'
+      );
+      setSupabaseUserId(u.id);
+      setAuthOpen(false);
+      setShowLanding(false);
+
+      const cloud = await loadUserCloudData(u.id);
+      if (!active) return;
+
+      if (cloud && cloud.onboardingCompleted) {
+        setFamilyCode(cloud.familyCode);
+        setLanguage(cloud.language);
+        setProfile((p) => ({
+          ...p,
+          name: cloud.displayName || metaName,
+          age: cloud.age,
+          livingAlone: cloud.livingAlone,
+          hasPets: cloud.hasPets,
+          mobilityLevel: cloud.mobilityLevel,
+          medicalConditions: cloud.medicalConditions,
+          mobilityNotes: cloud.mobilityNotes,
+          cityId: p.cityId === 'gps-current' ? p.cityId : cloud.cityId || p.cityId,
+          city: p.cityId === 'gps-current' ? p.city : cloud.cityName || p.city,
+          members: cloud.members,
+          onboardingCompleted: true,
+        }));
+        if (cloud.supplies.length > 0) setSupplies(cloud.supplies);
         setAuthUser({
           id: u.id,
           email: u.email || '',
-          displayName,
-          familyCode,
+          displayName: cloud.displayName || metaName,
+          familyCode: cloud.familyCode,
         });
-        setAccountSyncStatus('Signed in with Google');
+        setAccountSyncStatus('Synced with Supabase');
+        setOnboardingOpen(false);
+      } else {
+        const freshCode = cloud?.familyCode || generateFamilyCode();
+        setFamilyCode(freshCode);
+        setAuthUser({
+          id: u.id,
+          email: u.email || '',
+          displayName: metaName,
+          familyCode: freshCode,
+        });
+        setProfile((p) => ({
+          ...DEFAULT_PROFILE,
+          name: metaName,
+          cityId: p.cityId === 'gps-current' ? p.cityId : 'germany',
+          city: p.cityId === 'gps-current' ? p.city : 'Germany',
+          customLocation: p.cityId === 'gps-current' ? p.customLocation : undefined,
+          locationManual: p.locationManual,
+          members: [],
+          onboardingCompleted: false,
+        }));
+        setSupplies(buildDefaultSupplies(DEFAULT_PROFILE));
+        setAccountSyncStatus('Complete your household profile');
+        setOnboardingOpen(true);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session?.user) handleSessionUser(data.session.user);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        handleSessionUser(session.user);
+      } else if (event === 'SIGNED_OUT') {
+        setSupabaseUserId(null);
+        setAuthUser(null);
+        setOnboardingOpen(false);
+        setProfile(DEFAULT_PROFILE);
+        setSupplies(buildDefaultSupplies(DEFAULT_PROFILE));
+        setFamilyCode(generateFamilyCode());
+        setAccountSyncStatus('Signed out (local mode)');
       }
     });
     return () => {
+      active = false;
       listener.subscription.unsubscribe();
     };
-  }, [familyCode]);
+  }, []);
 
-  // Show first-time tutorial once when entering Command Center
+  // Debounced Supabase cloud save after user completes onboarding
   useEffect(() => {
-    if (showLanding) return;
+    if (!supabaseUserId || onboardingOpen || !profile.onboardingCompleted) return;
+    const t = window.setTimeout(() => {
+      saveUserCloudState(supabaseUserId, {
+        displayName: profile.name || authUser?.displayName || 'User',
+        language,
+        familyCode,
+        profile,
+        supplies,
+        onboardingCompleted: true,
+      })
+        .then((res) => {
+          if (res.ok) {
+            setAccountSyncStatus(
+              `Synced to Supabase · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+            );
+          }
+        })
+        .catch(() => setAccountSyncStatus('Sync pending (offline)'));
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [supabaseUserId, onboardingOpen, profile, supplies, language, familyCode, authUser?.displayName]);
+
+  // Show first-time tutorial once when entering Command Center (after household onboarding closes)
+  useEffect(() => {
+    if (showLanding || onboardingOpen) return;
     try {
       if (!localStorage.getItem('clearalert_tutorial_seen_v1')) {
         setTutorialOpen(true);
@@ -308,7 +412,7 @@ export function App() {
     } catch {
       // ignore
     }
-  }, [showLanding]);
+  }, [showLanding, onboardingOpen]);
 
   const handleCloseTutorial = () => {
     setTutorialOpen(false);
@@ -328,6 +432,7 @@ export function App() {
         JSON.stringify({
           profile,
           language,
+          familyCode,
           supplies,
           cachedAlert: activeAlert,
           cachedPlan: plan,
@@ -338,7 +443,7 @@ export function App() {
     } catch {
       // ignore quota errors
     }
-  }, [profile, language, supplies, activeAlert, plan]);
+  }, [profile, language, familyCode, supplies, activeAlert, plan]);
 
   // Check backend health / Gemini API availability
   useEffect(() => {
@@ -1021,11 +1126,43 @@ export function App() {
               setAccountSyncStatus('Signed in & syncing');
             }}
             onSignOut={() => {
+              supabase?.auth.signOut().catch(() => {});
               localStorage.removeItem('clearalert_auth_token');
               setAuthToken(null);
+              setSupabaseUserId(null);
               setAuthUser(null);
+              setOnboardingOpen(false);
+              setProfile(DEFAULT_PROFILE);
+              setSupplies(buildDefaultSupplies(DEFAULT_PROFILE));
+              setFamilyCode(generateFamilyCode());
               setAccountSyncStatus('Signed out (local mode)');
             }}
+          />
+        )}
+
+        {onboardingOpen && (
+          <HouseholdOnboardingDialog
+            open={onboardingOpen}
+            initialName={authUser?.displayName || profile.name || ''}
+            baseProfile={profile}
+            onComplete={async (nextProfile, nextSupplies, displayName) => {
+              setProfile(nextProfile);
+              setSupplies(nextSupplies);
+              setAuthUser((prev) => (prev ? { ...prev, displayName, familyCode } : prev));
+              setOnboardingOpen(false);
+              if (supabaseUserId) {
+                const res = await saveUserCloudState(supabaseUserId, {
+                  displayName,
+                  language,
+                  familyCode,
+                  profile: nextProfile,
+                  supplies: nextSupplies,
+                  onboardingCompleted: true,
+                });
+                setAccountSyncStatus(res.ok ? 'Synced to Supabase' : 'Saved locally (sync pending)');
+              }
+            }}
+            onSkip={() => setOnboardingOpen(false)}
           />
         )}
       </Suspense>
