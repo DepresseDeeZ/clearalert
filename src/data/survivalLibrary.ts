@@ -1,8 +1,7 @@
 export interface SurvivalGuide {
   id: string;
   title: string;
-  category: 'natural' | 'civil' | 'health' | 'drill';
-  isDrill?: boolean;
+  category: 'natural' | 'civil' | 'health';
   summary: string;
   sourceTitle: string;
   sourceUrl: string;
@@ -145,23 +144,6 @@ export const SURVIVAL_GUIDES: SurvivalGuide[] = [
     kitPriorities: ['FFP2 / N95 masks', 'Oral rehydration salts (ORS)', 'Soap & disinfectant', 'Two-week prescription buffer'],
     avoid: ['Unverified home cures or rumor-based medicines', 'Overloading emergency rooms for mild symptoms'],
   },
-  {
-    id: 'zombie-drill',
-    title: 'Zombie Apocalypse (Preparedness Drill)',
-    category: 'drill',
-    isDrill: true,
-    summary: 'Practice drill based on the real US CDC Preparedness 101 campaign. Preparing for an imaginative scenario builds the exact same real 72-hour kit, family rally plan, and calm habits needed for floods, quakes, and storms.',
-    sourceTitle: 'US CDC Preparedness 101: Zombie Pandemic (Public Health Campaign)',
-    sourceUrl: 'https://stacks.cdc.gov/view/cdc/13290',
-    first5Minutes: [
-      'Grab your real 72-hour kit: 9 L water per person, non-perishable food, meds, and battery radio.',
-      'Confirm your two family meeting places (one right outside your street, one outside town).',
-      'Secure ground-floor entry points and lock pets and children safely inside.',
-      'Use ClearAlert Family Check-In to confirm everyone status before moving anywhere.',
-    ],
-    kitPriorities: ['Water & ready-to-eat food', 'First aid & trauma kit', 'Hand-crank radio & flashlight', 'Copies of IDs & offline map'],
-    avoid: ['Treating fiction as a real warning (this guide is strictly a readiness drill)', 'Panicking or splitting up your household without a meeting time'],
-  },
 ];
 
 export const REFERENCE_HANDBOOKS = [
@@ -174,11 +156,6 @@ export const REFERENCE_HANDBOOKS = [
     title: 'Ratgeber für Notfallvorsorge und richtiges Handeln in Notsituationen',
     publisher: 'German Federal Office of Civil Protection (BBK)',
     url: 'https://www.bbk.bund.de/',
-  },
-  {
-    title: 'Preparedness 101: Zombie Pandemic',
-    publisher: 'US Centers for Disease Control and Prevention (CDC)',
-    url: 'https://stacks.cdc.gov/view/cdc/13290',
   },
   {
     title: 'Health Emergency & Disaster Risk Management Framework',

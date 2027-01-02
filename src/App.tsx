@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -36,17 +36,19 @@ import {
 import { apiUrl } from './lib/apiBase';
 import { LANGUAGE_OPTIONS, UI_COPY } from './lib/i18n';
 import { AlertCommandView } from './components/AlertCommandView';
-import { SafeMapView } from './components/SafeMapView';
-import { SuppliesView } from './components/SuppliesView';
-import { MonitorView } from './components/MonitorView';
-import { FamilyView } from './components/FamilyView';
-import { GuidesView } from './components/GuidesView';
-import { ProfileDialog } from './components/ProfileDialog';
-import { AuthDialog, AuthUser } from './components/AuthDialog';
+import type { AuthUser } from './components/AuthDialog';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { LandingPage } from './components/LandingPage';
 import { MovingTabs } from './components/ui/AceternityPrimitives';
 import { supabase } from './lib/supabase';
+
+const SafeMapView = lazy(() => import('./components/SafeMapView').then((m) => ({ default: m.SafeMapView })));
+const SuppliesView = lazy(() => import('./components/SuppliesView').then((m) => ({ default: m.SuppliesView })));
+const MonitorView = lazy(() => import('./components/MonitorView').then((m) => ({ default: m.MonitorView })));
+const FamilyView = lazy(() => import('./components/FamilyView').then((m) => ({ default: m.FamilyView })));
+const GuidesView = lazy(() => import('./components/GuidesView').then((m) => ({ default: m.GuidesView })));
+const ProfileDialog = lazy(() => import('./components/ProfileDialog').then((m) => ({ default: m.ProfileDialog })));
+const AuthDialog = lazy(() => import('./components/AuthDialog').then((m) => ({ default: m.AuthDialog })));
 
 type TabId = 'alert' | 'map' | 'supplies' | 'monitor' | 'guides' | 'family';
 
@@ -483,6 +485,7 @@ export function App() {
             latencyMs: data.latencyMs,
             sourceAttribution: data.sourceAttribution,
             grounded: Boolean(data.grounded),
+            safetyVerification: data.safetyVerification || null,
             requestId: data.requestId,
           });
           recordEvidence({
@@ -494,6 +497,17 @@ export function App() {
             cached: false,
             requestId: data.requestId,
           });
+          if (data.safetyVerification) {
+            recordEvidence({
+              capability: 'safety-verify',
+              trigger: 'Automated safety gate',
+              model: data.safetyVerification.model || 'gemini-decision-2',
+              status: data.safetyVerification.passed ? 'success' : 'refused',
+              latencyMs: Number(data.safetyVerification.latencyMs || 0),
+              cached: false,
+              requestId: data.requestId,
+            });
+          }
         } else {
           setPlan(fallback);
           setGeminiError(data.error || 'Gemini explanation failed.');
@@ -766,6 +780,7 @@ export function App() {
           />
         )}
 
+        <Suspense fallback={<div className="py-12 text-center font-mono-data text-[12.5px] text-[#71717A]">Loading view...</div>}>
         {activeTab === 'map' && (
           <SafeMapView
             city={city}
@@ -826,6 +841,7 @@ export function App() {
             onRemoveMember={handleRemoveMember}
           />
         )}
+        </Suspense>
       </main>
 
       <footer className="border-t border-white/[0.08] bg-[#09090B] py-5 mt-10">
@@ -837,34 +853,40 @@ export function App() {
         </div>
       </footer>
 
-      <ProfileDialog
-        open={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        profile={profile}
-        language={language}
-        cities={CITY_PRESETS}
-        onSave={handleSaveProfile}
-      />
+      <Suspense fallback={null}>
+        {profileOpen && (
+          <ProfileDialog
+            open={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            profile={profile}
+            language={language}
+            cities={CITY_PRESETS}
+            onSave={handleSaveProfile}
+          />
+        )}
 
-      <AuthDialog
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        user={authUser}
-        syncStatus={accountSyncStatus}
-        onAuthSuccess={(token, user) => {
-          localStorage.setItem('clearalert_auth_token', token);
-          setAuthToken(token);
-          setAuthUser(user);
-          if (user.familyCode) setFamilyCode(user.familyCode);
-          setAccountSyncStatus('Signed in & syncing');
-        }}
-        onSignOut={() => {
-          localStorage.removeItem('clearalert_auth_token');
-          setAuthToken(null);
-          setAuthUser(null);
-          setAccountSyncStatus('Signed out (local mode)');
-        }}
-      />
+        {authOpen && (
+          <AuthDialog
+            open={authOpen}
+            onClose={() => setAuthOpen(false)}
+            user={authUser}
+            syncStatus={accountSyncStatus}
+            onAuthSuccess={(token, user) => {
+              localStorage.setItem('clearalert_auth_token', token);
+              setAuthToken(token);
+              setAuthUser(user);
+              if (user.familyCode) setFamilyCode(user.familyCode);
+              setAccountSyncStatus('Signed in & syncing');
+            }}
+            onSignOut={() => {
+              localStorage.removeItem('clearalert_auth_token');
+              setAuthToken(null);
+              setAuthUser(null);
+              setAccountSyncStatus('Signed out (local mode)');
+            }}
+          />
+        )}
+      </Suspense>
 
       <OnboardingTutorial
         open={tutorialOpen}

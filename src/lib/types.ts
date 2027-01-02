@@ -79,6 +79,17 @@ export interface ActionStep {
   suppliesToGrab: string[];
 }
 
+export interface SafetyVerification {
+  model: string;
+  latencyMs: number;
+  passed: boolean;
+  scores: {
+    grounded: number | null;
+    noMedicalAdvice: number | null;
+    noInventedNumbers: number | null;
+  };
+}
+
 export interface ClearAlertPlan {
   headline: string;
   plainSummary: string;
@@ -94,12 +105,13 @@ export interface ClearAlertPlan {
   latencyMs?: number;
   sourceAttribution?: string;
   grounded?: boolean;
+  safetyVerification?: SafetyVerification | null;
   requestId?: string;
 }
 
 export interface GeminiEvidenceEntry {
   id: string;
-  capability: 'translate-alert' | 'ask-alert' | 'tts' | 'analyze-hazard-photo' | 'audit-stock-photo';
+  capability: 'translate-alert' | 'safety-verify' | 'ask-alert' | 'tts' | 'analyze-hazard-photo' | 'audit-stock-photo';
   trigger: string;
   model: string;
   status: 'success' | 'error' | 'refused' | 'unavailable';

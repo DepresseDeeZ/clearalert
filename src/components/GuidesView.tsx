@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, ExternalLink, Layers, Search, Send, ShieldAlert } from 'lucide-react';
+import { BookOpen, ExternalLink, Layers, Search, Send } from 'lucide-react';
 import { REFERENCE_HANDBOOKS, SURVIVAL_GUIDES, SurvivalGuide } from '../data/survivalLibrary';
 import { SpotlightCard } from './ui/AceternityPrimitives';
 
@@ -35,8 +35,7 @@ export const GuidesView: React.FC = () => {
   const merged = useMemo(() => {
     const uniq = (arr: string[]) => Array.from(new Set(arr));
     return {
-      title: activeGuides.map((g) => g.title.replace(' (Preparedness Drill)', '')).join(' + '),
-      hasDrill: activeGuides.some((g) => g.isDrill),
+      title: activeGuides.map((g) => g.title).join(' + '),
       first5Minutes: uniq(activeGuides.flatMap((g) => g.first5Minutes)),
       kitPriorities: uniq(activeGuides.flatMap((g) => g.kitPriorities)),
       avoid: uniq(activeGuides.flatMap((g) => g.avoid)),
@@ -96,14 +95,13 @@ export const GuidesView: React.FC = () => {
     { id: 'natural', label: 'Natural' },
     { id: 'civil', label: 'War & blackout' },
     { id: 'health', label: 'Health' },
-    { id: 'drill', label: 'Zombie drill' },
   ];
 
   const presets: { label: string; ids: string[] }[] = [
     { label: 'Earthquake + Tsunami', ids: ['earthquake', 'tsunami'] },
     { label: 'Wildfire + Blackout', ids: ['wildfire', 'blackout'] },
+    { label: 'Flood + Blackout', ids: ['flood', 'blackout'] },
     { label: 'Conflict + Outbreak', ids: ['conflict', 'outbreak'] },
-    { label: 'Conflict + Zombie drill', ids: ['conflict', 'zombie-drill'] },
   ];
 
   return (
@@ -124,7 +122,7 @@ export const GuidesView: React.FC = () => {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search flood, war, zombie..."
+            placeholder="Search flood, earthquake, blackout..."
             className="h-9 w-full rounded-lg border border-white/[0.10] bg-[#111113] pl-9 pr-3 text-[13px] text-white placeholder:text-zinc-500 focus:border-white/[0.25] focus:outline-none"
           />
         </div>
@@ -211,12 +209,6 @@ export const GuidesView: React.FC = () => {
                 {isUnion && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-red-400/30 bg-red-500/10 px-2 py-0.5 font-mono-data text-[10.5px] font-medium text-red-300">
                     Union ({activeGuides.length} events)
-                  </span>
-                )}
-                {merged.hasDrill && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono-data text-[10.5px] font-medium text-amber-300">
-                    <ShieldAlert className="h-3 w-3" />
-                    Includes drill
                   </span>
                 )}
               </div>

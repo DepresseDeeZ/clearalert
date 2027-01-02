@@ -635,6 +635,18 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                     label={geminiConfigured ? 'Gemini syncing...' : 'Local deterministic plan'}
                   />
                 )}
+                {plan.safetyVerification && (
+                  <span
+                    title={`Grounded: ${plan.safetyVerification.scores.grounded ?? 'n/a'} | No medical advice: ${plan.safetyVerification.scores.noMedicalAdvice ?? 'n/a'} | No invented numbers: ${plan.safetyVerification.scores.noInventedNumbers ?? 'n/a'}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-data text-[11px] ${
+                      plan.safetyVerification.passed
+                        ? 'border-[#2DD4BF]/30 bg-[#2DD4BF]/10 text-[#2DD4BF]'
+                        : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#F59E0B]'
+                    }`}
+                  >
+                    {plan.safetyVerification.passed ? 'Decision 2 verified' : 'Decision 2 flagged'} · {plan.safetyVerification.latencyMs} ms
+                  </span>
+                )}
                 {!isOnline && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/25 bg-[#F59E0B]/10 px-2.5 py-0.5 font-mono-data text-[11px] text-[#F59E0B]">
                     <WifiOff className="h-3 w-3" />
