@@ -533,3 +533,37 @@ test('tts supports all 20 global languages and resolves verified ja, es, fr voic
     await ctx.close();
   }
 });
+
+test('reverse-geocode validates coordinates and parses Nominatim responses cleanly', async () => {
+  const mockFetch = async (url) => {
+    if (String(url).includes('nominatim.openstreetmap.org/reverse')) {
+      return new Response(
+        JSON.stringify({
+          address: {
+            city: 'Frankfurt am Main',
+            country: 'Germany',
+            country_code: 'de',
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('', { status: 404 });
+  };
+  const ctx = await startTestServer({ fetchFn: mockFetch, geminiKey: '', mapsKey: '' });
+  try {
+    const bad = await fetch(`${ctx.baseUrl}/api/reverse-geocode?lat=999&lon=8.68`);
+    assert.equal(bad.status, 400);
+
+    const ok = await fetch(`${ctx.baseUrl}/api/reverse-geocode?lat=50.1109&lon=8.6821`);
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.city, 'Frankfurt am Main');
+    assert.equal(body.country, 'Germany');
+    assert.equal(body.countryCode, 'DE');
+    assert.equal(body.source, 'OpenStreetMap Nominatim');
+  } finally {
+    await ctx.close();
+  }
+});

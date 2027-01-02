@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Globe, MapPin, Search, UserCheck, X } from 'lucide-react';
+import { Globe, LocateFixed, MapPin, Search, UserCheck, X } from 'lucide-react';
 import { CityPreset, HouseholdProfile, Language, MobilityLevel } from '../lib/types';
 import { LANGUAGE_OPTIONS } from '../lib/i18n';
+import { detectBrowserLocation } from '../lib/webGeo';
 
 interface ProfileDialogProps {
   open: boolean;
@@ -38,6 +39,9 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   const [mobilityNotes, setMobilityNotes] = React.useState(profile.mobilityNotes);
   const [lang, setLang] = React.useState<Language>(language);
   const [langQuery, setLangQuery] = React.useState('');
+  const [customLocation, setCustomLocation] = React.useState<CityPreset | undefined>(profile.customLocation);
+  const [locating, setLocating] = React.useState(false);
+  const [gpsError, setGpsError] = React.useState('');
 
   const filteredLanguages = useMemo(() => {
     const q = langQuery.trim().toLowerCase();
@@ -59,6 +63,8 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
     setMedicalConditions(profile.medicalConditions || '');
     setMobilityNotes(profile.mobilityNotes);
     setLang(language);
+    setCustomLocation(profile.customLocation);
+    setGpsError('');
   }, [profile, language, open]);
 
   useEffect(() => {
@@ -75,19 +81,35 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
     if (e.target === dialogRef.current) onClose();
   };
 
+  const handleUseGps = async () => {
+    setGpsError('');
+    setLocating(true);
+    const res = await detectBrowserLocation();
+    setLocating(false);
+    if (res.ok) {
+      setCustomLocation(res.city);
+      setCityId('gps-current');
+    } else {
+      setGpsError(res.error);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const chosenCity = cities.find((c) => c.id === cityId) || cities[0];
+    const isGps = cityId === 'gps-current' && Boolean(customLocation);
+    const chosenCity = isGps ? customLocation! : (cities.find((c) => c.id === cityId) || cities[0]);
     onSave(
       {
         cityId: chosenCity.id,
-        city: `${chosenCity.name}, ${chosenCity.country}`,
+        city: chosenCity.name === chosenCity.country ? chosenCity.country : `${chosenCity.name}, ${chosenCity.country}`,
         age: Number(age) || 26,
         hasPets,
         livingAlone,
         mobilityLevel,
         medicalConditions: medicalConditions.trim(),
         mobilityNotes: mobilityNotes.trim(),
+        customLocation: isGps ? chosenCity : undefined,
+        locationManual: !isGps,
       },
       lang
     );
@@ -131,12 +153,45 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
             <label className="flex items-center gap-1.5 text-[12px] font-medium text-[#A1A1AA] mb-2">
               <MapPin className="h-3.5 w-3.5" /> Region &amp; Official Alert Feed
             </label>
+            <button
+              type="button"
+              onClick={handleUseGps}
+              disabled={locating}
+              className={`mb-2 w-full rounded-xl border p-3 flex items-center justify-between text-left transition-colors cursor-pointer disabled:opacity-60 ${
+                cityId === 'gps-current'
+                  ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-[var(--ink-primary)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <LocateFixed className="h-4 w-4 text-[#2DD4BF]" />
+                <span>
+                  <span className="block text-[13px] font-semibold">
+                    {locating ? 'Detecting live GPS location...' : 'Use my live GPS location'}
+                  </span>
+                  <span className="block font-mono-data text-[11px] text-[var(--ink-muted)]">
+                    {customLocation
+                      ? `${customLocation.name}, ${customLocation.countryCode} · ${customLocation.emergencyNumbers[0].number}`
+                      : 'Automatically sets local alerts, weather, news, and emergency number'}
+                  </span>
+                </span>
+              </span>
+              {cityId === 'gps-current' && (
+                <span className="font-mono-data text-[10.5px] font-semibold text-[#2DD4BF]">ACTIVE</span>
+              )}
+            </button>
+            {gpsError && (
+              <p className="mb-2 text-[11.5px] text-[#F59E0B]">{gpsError}</p>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {cities.map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => setCityId(c.id)}
+                  onClick={() => {
+                    setCityId(c.id);
+                    setGpsError('');
+                  }}
                   className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
                     cityId === c.id
                       ? 'border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]'

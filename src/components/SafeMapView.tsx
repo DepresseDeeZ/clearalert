@@ -92,10 +92,10 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
   const [routeError, setRouteError] = useState<string | null>(null);
   const hasOfficialPolygon = Boolean(alert.geometry && alert.geometry.type && alert.geometry.coordinates);
 
-  const originLat = liveCoords?.lat ?? city.lat;
-  const originLon = liveCoords?.lon ?? city.lon;
-  const activeShelters = gpsShelters ?? shelters;
-  const activeShelterSource = gpsShelterSource ?? shelterSource;
+  const originLat = city.id === 'gps-current' && liveCoords ? liveCoords.lat : city.lat;
+  const originLon = city.id === 'gps-current' && liveCoords ? liveCoords.lon : city.lon;
+  const activeShelters = city.id === 'gps-current' && gpsShelters ? gpsShelters : shelters;
+  const activeShelterSource = city.id === 'gps-current' && gpsShelterSource ? gpsShelterSource : shelterSource;
   const activeLoading = gpsLoadingShelters || loading;
 
   const fetchSheltersForOrigin = useCallback(async (lat: number, lon: number) => {
@@ -146,8 +146,21 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     );
   }, [city.lat, city.lon, fetchSheltersForOrigin]);
 
-  // Always attempt to lock the user's current live GPS position as the starting point on mount
+  // Clear stale GPS override & route whenever the user switches region in Household Profile
   useEffect(() => {
+    setSelectedShelterId(null);
+    setRouteInfo(null);
+    setRouteError(null);
+    if (city.id !== 'gps-current') {
+      setGpsShelters(null);
+      setGpsShelterSource(null);
+      lastShelterFetchKeyRef.current = '';
+    }
+  }, [city.id, city.lat, city.lon]);
+
+  // Auto-track live GPS only when active city is GPS-linked (user can still press GPS button anytime)
+  useEffect(() => {
+    if (city.id !== 'gps-current') return;
     requestLiveLocation();
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
     const watchId = navigator.geolocation.watchPosition(
@@ -167,16 +180,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [requestLiveLocation]);
-
-  // Clear route when city changes while GPS is not active
-  useEffect(() => {
-    if (!liveCoords) {
-      setSelectedShelterId(null);
-      setRouteInfo(null);
-      setRouteError(null);
-    }
-  }, [city.id, liveCoords]);
+  }, [city.id, requestLiveLocation]);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;

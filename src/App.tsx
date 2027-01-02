@@ -38,6 +38,7 @@ import {
 import { apiUrl } from './lib/apiBase';
 import { UI_COPY } from './lib/i18n';
 import { countryToRegionalLang, getLanguageMeta } from './lib/languages';
+import { detectBrowserLocation } from './lib/webGeo';
 import { AlertCommandView } from './components/AlertCommandView';
 import type { AuthUser } from './components/AuthDialog';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
@@ -72,7 +73,12 @@ function loadSavedState(): SavedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('clearalert_state_v1');
     if (!raw) return {};
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw) as SavedState;
+    if (parsed?.profile?.cityId === 'paderborn') {
+      parsed.profile.cityId = 'germany';
+      parsed.profile.city = 'Germany';
+    }
+    return parsed;
   } catch {
     return {};
   }
@@ -127,10 +133,37 @@ export function App() {
   const [liveAlertStatus, setLiveAlertStatus] = useState<string>('Ready to poll official feeds');
   const [loadingLiveAlert, setLoadingLiveAlert] = useState(false);
 
-  const city = useMemo(
-    () => CITY_PRESETS.find((c) => c.id === profile.cityId) || CITY_PRESETS[0],
-    [profile.cityId]
-  );
+  const city = useMemo(() => {
+    if (profile.cityId === 'gps-current' && profile.customLocation) {
+      return profile.customLocation;
+    }
+    return CITY_PRESETS.find((c) => c.id === profile.cityId) || CITY_PRESETS[0];
+  }, [profile.cityId, profile.customLocation]);
+
+  // Auto-detect browser GPS location once on startup if user has not manually locked a preset
+  useEffect(() => {
+    if (profile.locationManual || profile.cityId === 'gps-current') return;
+    let active = true;
+    detectBrowserLocation().then((res) => {
+      if (!active || !res.ok) return;
+      const loc = res.city;
+      setLiveAlert(null);
+      setProfile((p) =>
+        p.locationManual
+          ? p
+          : {
+              ...p,
+              cityId: 'gps-current',
+              city: loc.name === loc.country ? loc.country : `${loc.name}, ${loc.country}`,
+              customLocation: loc,
+              locationManual: false,
+            }
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const simulationAlert = useMemo(() => getOfficialAlert(scenario, city), [scenario, city]);
   const activeAlert: OfficialAlert =
@@ -544,13 +577,32 @@ export function App() {
     [activeAlert, profile, language, geminiConfigured, recordEvidence]
   );
 
+  const householdFingerprint = useMemo(
+    () =>
+      JSON.stringify({
+        cityId: city.id,
+        cityName: city.name,
+        lat: Number(city.lat.toFixed(3)),
+        lon: Number(city.lon.toFixed(3)),
+        age: profile.age,
+        hasPets: profile.hasPets,
+        livingAlone: Boolean(profile.livingAlone),
+        mobilityLevel: profile.mobilityLevel || 'independent',
+        medicalConditions: profile.medicalConditions || '',
+        mobilityNotes: profile.mobilityNotes || '',
+        memberCount: profile.members.length,
+        memberSummary: profile.members.map((m) => `${m.role}:${m.age}`).join(','),
+      }),
+    [city, profile]
+  );
+
   useEffect(() => {
     setPlan(buildDemoPlan(activeAlert, profile, language));
     setCheckedSteps({});
     if (geminiConfigured && !showLanding) {
       translateAlertWithGemini(true);
     }
-  }, [activeAlert.id, language, city.id, geminiConfigured, showLanding]);
+  }, [activeAlert.id, language, householdFingerprint, geminiConfigured, showLanding]);
 
   const copy = UI_COPY[language];
   const regionalLang: Language = useMemo(() => {
@@ -619,7 +671,38 @@ export function App() {
   };
 
   const handleSaveProfile = (updates: Partial<HouseholdProfile>, newLang: Language) => {
-    setProfile((p) => ({ ...p, ...updates }));
+    const locationChanged =
+      (updates.cityId && updates.cityId !== profile.cityId) ||
+      (updates.customLocation &&
+        (updates.customLocation.lat !== profile.customLocation?.lat ||
+          updates.customLocation.lon !== profile.customLocation?.lon));
+    setProfile((p) => {
+      const nextCityId = updates.cityId ?? p.cityId;
+      return {
+        ...p,
+        ...updates,
+        customLocation: nextCityId === 'gps-current' ? (updates.customLocation ?? p.customLocation) : undefined,
+        locationManual: updates.locationManual ?? (nextCityId !== 'gps-current'),
+      };
+    });
+    if (locationChanged) {
+      setLiveAlert(null);
+      setLiveAlertStatus('Updating alerts for new location...');
+      setShelters([]);
+      setShelterSource('Updating facilities...');
+    }
+    if (updates.hasPets !== undefined) {
+      setSupplies((prev) => {
+        const hasPetItem = prev.some((s) => s.category === 'pets');
+        if (updates.hasPets && !hasPetItem) {
+          return [
+            ...prev,
+            { id: 's-pet', name: 'Pet Food & Spare Leash', category: 'pets', have: 0, target: 3, unit: 'days' },
+          ];
+        }
+        return prev;
+      });
+    }
     setLanguage(newLang);
   };
 
@@ -637,6 +720,7 @@ export function App() {
       <MotionConfig reducedMotion="user">
         <LandingPage
           onLaunchApp={() => setShowLanding(false)}
+          activeCity={city}
           liveTemp={telemetry?.weather?.temperatureC}
           liveWind={telemetry?.weather?.windKmh}
           liveRain={telemetry?.weather?.dailyRainMm}
@@ -844,9 +928,25 @@ export function App() {
             telemetry={telemetry}
             loading={loadingTelemetry}
             onRefresh={fetchTelemetry}
-            onSelectCityId={(id) =>
-              setProfile((p) => ({ ...p, cityId: id as HouseholdProfile['cityId'] }))
-            }
+            onSelectCityId={(id) => {
+              setLiveAlert(null);
+              setProfile((p) => ({
+                ...p,
+                cityId: id,
+                customLocation: undefined,
+                locationManual: true,
+              }));
+            }}
+            onSelectCustomCity={(custom) => {
+              setLiveAlert(null);
+              setProfile((p) => ({
+                ...p,
+                cityId: 'gps-current',
+                city: custom.name === custom.country ? custom.country : `${custom.name}, ${custom.country}`,
+                customLocation: custom,
+                locationManual: false,
+              }));
+            }}
           />
         )}
 

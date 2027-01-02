@@ -1861,6 +1861,73 @@ Return JSON only:
     });
   });
 
+  // Reverse geocoding helper for live browser/device GPS coordinates (never fabricates city names)
+  app.get('/api/reverse-geocode', async (req, res) => {
+    const coords = parseCoords(req.query.lat, req.query.lon);
+    if (!coords.ok) return res.status(400).json({ ok: false, error: coords.error, requestId: req.requestId });
+    const { lat, lon } = coords;
+
+    const fallbackRegion = () => {
+      if (isGermanyCoords(lat, lon)) {
+        return { city: 'Germany', country: 'Germany', countryCode: 'DE' };
+      }
+      if (isUSCoords(lat, lon)) {
+        return { city: `${lat.toFixed(2)}, ${lon.toFixed(2)}`, country: 'United States', countryCode: 'US' };
+      }
+      return { city: `${lat.toFixed(2)}, ${lon.toFixed(2)}`, country: 'Global', countryCode: 'GLOBAL' };
+    };
+
+    if (!disableExternalFallbacks) {
+      try {
+        const resp = await fetchFn(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&zoom=10&addressdetails=1`,
+          {
+            headers: {
+              'User-Agent': 'ClearAlertGlobal/2.0 (https://clearalert.umangraval.me)',
+              Accept: 'application/json',
+            },
+          },
+          { timeoutMs: 4500, retries: 0 }
+        );
+        if (resp.ok) {
+          const data = await resp.json();
+          const addr = data?.address || {};
+          const city = String(
+            addr.city || addr.town || addr.village || addr.municipality || addr.county || addr.state || ''
+          ).trim();
+          const country = String(addr.country || '').trim();
+          const countryCode = String(addr.country_code || '').trim().toUpperCase();
+          if (city || countryCode) {
+            return res.json({
+              ok: true,
+              city: city || fallbackRegion().city,
+              country: country || countryCode || 'Global',
+              countryCode: countryCode || fallbackRegion().countryCode,
+              lat,
+              lon,
+              source: 'OpenStreetMap Nominatim',
+              requestId: req.requestId,
+            });
+          }
+        }
+      } catch {
+        // Fall through to coordinate bounds fallback
+      }
+    }
+
+    const fb = fallbackRegion();
+    return res.json({
+      ok: true,
+      city: fb.city,
+      country: fb.country,
+      countryCode: fb.countryCode,
+      lat,
+      lon,
+      source: 'coordinate-bounds-fallback',
+      requestId: req.requestId,
+    });
+  });
+
   // Safe JSON 404 handler for unknown /api routes
   app.use('/api', (req, res) => {
     res.status(404).json({ ok: false, error: 'API endpoint not found.', requestId: req.requestId });

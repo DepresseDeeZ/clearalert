@@ -19,6 +19,7 @@ import {
   severityColorOklab,
 } from '../lib/colorTheme';
 import { LANGUAGES } from '../lib/languages';
+import { CityPreset } from '../lib/types';
 import {
   BorderBeamContainer,
   ShimmerButton,
@@ -32,6 +33,7 @@ import { BlipAvatar } from './BlipAssistant';
 
 interface LandingPageProps {
   onLaunchApp: () => void;
+  activeCity?: CityPreset;
   liveTemp?: number;
   liveWind?: number;
   liveRain?: number;
@@ -63,7 +65,7 @@ const SCENARIO_STACK = [
     label: 'Extreme Heat',
     tag: 'SAMPLE PREVIEW',
     tone: '#F59E0B',
-    agency: 'DWD BrightSky · Paderborn',
+    agency: 'DWD BrightSky · Germany',
     headline: 'Stay indoors from 11:00 to 17:00 and sip water hourly.',
     note: 'Close sunlit blinds early and check on older relatives even if they feel fine.',
     dial: '112',
@@ -81,9 +83,9 @@ const SCENARIO_STACK = [
 ];
 
 const COVERAGE = [
+  { city: 'Germany', country: 'DE', source: 'DWD BrightSky API', dial: '112', status: 'Live DWD' },
   { city: 'Los Angeles', country: 'US', source: 'NOAA National Weather Service', dial: '911', status: 'Live CAP' },
   { city: 'New York', country: 'US', source: 'NOAA National Weather Service', dial: '911', status: 'Live CAP' },
-  { city: 'Paderborn', country: 'DE', source: 'DWD BrightSky API', dial: '112', status: 'Live DWD' },
   { city: 'Mumbai', country: 'IN', source: 'UN/EC GDACS and USGS', dial: '112', status: 'Global watch' },
   { city: 'Tokyo', country: 'JP', source: 'UN/EC GDACS and USGS', dial: '119', status: 'Global watch' },
 ];
@@ -117,6 +119,7 @@ const WORKFLOW = [
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onLaunchApp,
+  activeCity,
   liveTemp = 16.4,
   liveWind = 18,
   liveRain = 0.0,
@@ -257,7 +260,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               {/* NumberFlow Live Telemetry Readout */}
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono-data text-[var(--ink-muted)]">
+                  <span>{activeCity ? `${activeCity.name}${activeCity.country && activeCity.country !== activeCity.name ? `, ${activeCity.countryCode}` : ''}` : 'Germany'}</span>
+                  <span>Live telemetry</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] p-3.5">
                   <div className="text-[11px] text-[var(--ink-muted)]">Temp</div>
                   <div className="mt-1 text-[22px] font-semibold font-mono-data text-[var(--ink-primary)]">
@@ -275,6 +283,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-1 text-[22px] font-semibold font-mono-data text-[var(--ink-primary)]">
                     <NumberFlow value={Number(liveRain.toFixed(1))} suffix=" mm" />
                   </div>
+                </div>
                 </div>
               </div>
 

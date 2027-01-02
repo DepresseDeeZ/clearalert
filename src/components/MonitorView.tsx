@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CityPreset, Language } from '../lib/types';
 import { CITY_PRESETS } from '../data/presets';
+import { detectBrowserLocation } from '../lib/webGeo';
 import { apiUrl } from '../lib/apiBase';
 import { SpotlightCard } from './ui/AceternityPrimitives';
 import { AnimatedWeatherIcon } from './ui/AnimatedWeatherIcon';
@@ -25,6 +26,7 @@ interface MonitorViewProps {
   loading: boolean;
   onRefresh: () => void;
   onSelectCityId?: (cityId: string) => void;
+  onSelectCustomCity?: (city: CityPreset) => void;
 }
 
 interface NewsArticle {
@@ -63,6 +65,7 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
   loading,
   onRefresh,
   onSelectCityId,
+  onSelectCustomCity,
 }) => {
   const [news, setNews] = useState<NewsArticle[]>([]);
   const [newsEdition, setNewsEdition] = useState<string>(city.countryCode);
@@ -70,33 +73,28 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
   const [showMetricGuide, setShowMetricGuide] = useState(false);
   const [gpsMessage, setGpsMessage] = useState<string | null>(null);
 
-  const handleUseLiveLocation = () => {
-    setGpsMessage(null);
-    if (!navigator.geolocation) {
-      setGpsMessage('Live location is not supported in this browser.');
-      return;
-    }
+  const handleUseLiveLocation = async () => {
     setGpsMessage('Checking live location permission...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
+    const res = await detectBrowserLocation();
+    if (res.ok) {
+      if (onSelectCustomCity) {
+        onSelectCustomCity(res.city);
+      } else {
         let best = CITY_PRESETS[0];
         let bestDist = Infinity;
         for (const c of CITY_PRESETS) {
-          const d = Math.hypot(c.lat - latitude, c.lon - longitude);
+          const d = Math.hypot(c.lat - res.city.lat, c.lon - res.city.lon);
           if (d < bestDist) {
             bestDist = d;
             best = c;
           }
         }
         onSelectCityId?.(best.id);
-        setGpsMessage(`Matched closest preset: ${best.name}, ${best.countryCode} (live coordinates ${latitude.toFixed(2)}, ${longitude.toFixed(2)}).`);
-      },
-      () => {
-        setGpsMessage('Location permission denied. Pick your city in Edit profile.');
-      },
-      { timeout: 8000 }
-    );
+      }
+      setGpsMessage(`Updated to live location: ${res.city.name}, ${res.city.countryCode} (${res.city.lat.toFixed(2)}, ${res.city.lon.toFixed(2)}).`);
+    } else {
+      setGpsMessage(res.error);
+    }
   };
 
   useEffect(() => {

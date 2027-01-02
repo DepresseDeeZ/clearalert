@@ -10,6 +10,23 @@ import {
 
 export const CITY_PRESETS: CityPreset[] = [
   {
+    id: 'germany',
+    name: 'Germany',
+    country: 'Germany',
+    countryCode: 'DE',
+    lat: 50.1109,
+    lon: 8.6821,
+    defaultLang: 'de',
+    officialAgency: 'DWD / BBK NINA Civil Protection',
+    agencyUrl: 'https://www.bbk.bund.de/DE/Warnung-Vorsorge/Warn-App-NINA/nina_node.html',
+    coastal: false,
+    emergencyNumbers: [
+      { label: 'Emergency / Fire / Medical', number: '112', purpose: 'EU-wide life-threatening emergencies' },
+      { label: 'Police', number: '110', purpose: 'Immediate police assistance' },
+      { label: 'Medical On-Call', number: '116 117', purpose: 'Non-emergency urgent care' },
+    ],
+  },
+  {
     id: 'los-angeles',
     name: 'Los Angeles',
     country: 'United States',
@@ -41,23 +58,6 @@ export const CITY_PRESETS: CityPreset[] = [
       { label: 'Emergency / Police / Fire / EMS', number: '911', purpose: 'US nationwide life-threatening emergencies' },
       { label: 'NYC Services / Notify NYC', number: '311', purpose: 'Local shelter updates and transit advisories' },
       { label: 'Health & Crisis Helpline', number: '988', purpose: '24/7 crisis support line' },
-    ],
-  },
-  {
-    id: 'paderborn',
-    name: 'Paderborn',
-    country: 'Germany',
-    countryCode: 'DE',
-    lat: 51.7189,
-    lon: 8.7575,
-    defaultLang: 'de',
-    officialAgency: 'DWD / BBK NINA Civil Protection',
-    agencyUrl: 'https://www.bbk.bund.de/DE/Warnung-Vorsorge/Warn-App-NINA/nina_node.html',
-    coastal: false,
-    emergencyNumbers: [
-      { label: 'Emergency / Fire / Medical', number: '112', purpose: 'EU-wide life-threatening emergencies' },
-      { label: 'Police', number: '110', purpose: 'Immediate police assistance' },
-      { label: 'Medical On-Call', number: '116 117', purpose: 'Non-emergency urgent care' },
     ],
   },
   {
@@ -98,8 +98,8 @@ export const CITY_PRESETS: CityPreset[] = [
 ];
 
 export const DEFAULT_PROFILE: HouseholdProfile = {
-  cityId: 'los-angeles',
-  city: 'Los Angeles, United States',
+  cityId: 'germany',
+  city: 'Germany',
   age: 26,
   hasPets: true,
   livingAlone: false,

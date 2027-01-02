@@ -21,7 +21,7 @@ export interface HouseholdMember {
 }
 
 export interface CityPreset {
-  id: 'los-angeles' | 'new-york' | 'paderborn' | 'mumbai' | 'tokyo';
+  id: string;
   name: string;
   country: string;
   countryCode: string;
@@ -47,6 +47,8 @@ export interface HouseholdProfile {
   members: HouseholdMember[];
   lastStockCheck: string;
   checkIntervalDays: 30 | 90;
+  customLocation?: CityPreset;
+  locationManual?: boolean;
 }
 
 export interface OfficialAlert {
