@@ -18,7 +18,7 @@ export const ResizableNavbar: React.FC<{
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
+    const onScroll = () => setScrolled(window.scrollY > 28);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -26,27 +26,29 @@ export const ResizableNavbar: React.FC<{
 
   return (
     <header className="sticky top-0 z-40 w-full px-4 sm:px-6 pt-3 pb-2 pointer-events-none">
-      <div
-        className={`pointer-events-auto mx-auto flex items-center justify-between transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      <motion.div
+        layout
+        transition={{ type: 'spring', stiffness: 260, damping: 28, mass: 0.75 }}
+        className={`pointer-events-auto liquid-glass mx-auto flex items-center justify-between gap-4 rounded-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           scrolled
-            ? 'max-w-4xl h-13 rounded-2xl border border-white/[0.10] bg-[#111113]/88 px-4 backdrop-blur-xl shadow-lg shadow-black/40'
-            : 'max-w-6xl h-14 rounded-2xl border border-white/[0.06] bg-[#09090B]/70 px-3 sm:px-4 backdrop-blur-md'
+            ? 'max-w-4xl h-12 px-3.5 sm:px-4 border-[var(--border-strong)] shadow-xl shadow-black/35'
+            : 'max-w-6xl h-14 px-3.5 sm:px-5 border-[var(--border-subtle)] shadow-lg shadow-black/15'
         }`}
       >
         <div className="shrink-0">{logo}</div>
-        <nav className="hidden md:flex items-center gap-7 text-[13.5px] font-medium text-[#A1A1AA]">
+        <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[var(--ink-secondary)]">
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="transition-colors hover:text-[#FAFAFA]"
+              className="transition-colors hover:text-[var(--ink-primary)]"
             >
               {link.label}
             </a>
           ))}
         </nav>
         <div className="shrink-0">{cta}</div>
-      </div>
+      </motion.div>
     </header>
   );
 };

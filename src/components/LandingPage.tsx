@@ -22,6 +22,7 @@ import { LANGUAGES } from '../lib/languages';
 import { CityPreset } from '../lib/types';
 import {
   BorderBeamContainer,
+  ResizableNavbar,
   ShimmerButton,
   SubtleDotBeams,
   TracingBeamSteps,
@@ -149,35 +150,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     <div className="relative min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <SubtleDotBeams />
 
-      {/* Floating Liquid Glass Navbar */}
-      <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
-        <div className="liquid-glass mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl px-3.5 sm:px-5 shadow-lg shadow-black/20">
+      {/* Aceternity-style Resizable Liquid Glass Navbar (shrinks smoothly on scroll) */}
+      <ResizableNavbar
+        logo={
           <div className="flex items-center gap-2.5">
             <img src="/logo.png" alt="ClearAlert" className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/10" />
             <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
               ClearAlert
             </span>
           </div>
-
-          <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[var(--ink-secondary)]">
-            <a href="#scenarios" className="hover:text-[var(--ink-primary)] transition-colors">Scenarios</a>
-            <a href="#coverage" className="hover:text-[var(--ink-primary)] transition-colors">Coverage</a>
-            <a href="#workflow" className="hover:text-[var(--ink-primary)] transition-colors">How it works</a>
-          </nav>
-
+        }
+        links={[
+          { label: 'Scenarios', href: '#scenarios' },
+          { label: 'Coverage', href: '#coverage' },
+          { label: 'How it works', href: '#workflow' },
+        ]}
+        cta={
           <div className="flex items-center gap-2">
-            <ThemeRippleToggle />
+            <ThemeRippleToggle className="!h-9 !w-9" />
             <button
               type="button"
               onClick={onLaunchApp}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-4 text-[12.5px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3.5 text-[12.5px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90 cursor-pointer"
             >
               Open App
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       <main className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6">
         {/* Fresh Full-Width Interactive 3D Stage Hero */}
