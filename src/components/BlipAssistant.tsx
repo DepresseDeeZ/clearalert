@@ -197,7 +197,7 @@ export const BlipAssistant: React.FC<BlipAssistantProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-glass w-[min(360px,calc(100vw-32px))] rounded-2xl p-4 shadow-2xl shadow-black/50"
+            className="w-[min(372px,calc(100vw-32px))] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 backdrop-blur-2xl p-4 shadow-2xl shadow-black/60"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -205,7 +205,7 @@ export const BlipAssistant: React.FC<BlipAssistantProps> = ({
                 <div className="min-w-0">
                   <div className="text-[14px] font-semibold text-[var(--ink-primary)]">Blip</div>
                   <div className="text-[11px] text-[var(--ink-muted)] truncate">
-                    Answers strictly from {source}
+                    Official alert Q&amp;A
                   </div>
                 </div>
               </div>

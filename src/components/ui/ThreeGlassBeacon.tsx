@@ -134,8 +134,8 @@ export const ThreeGlassBeacon: React.FC<ThreeGlassBeaconProps> = ({ pose, intens
     const envTex = buildStudioEnvMap(renderer);
     scene.environment = envTex;
 
-    const camera = new THREE.PerspectiveCamera(36, (host.clientWidth || 420) / (host.clientHeight || 360), 0.1, 40);
-    camera.position.set(0, 0.35, 6.2);
+    const camera = new THREE.PerspectiveCamera(35, (host.clientWidth || 420) / (host.clientHeight || 360), 0.1, 40);
+    camera.position.set(0, 0.45, 7.6);
 
     // Subtle soft key + dual narrow rim lights
     const key = new THREE.DirectionalLight('#FFFFFF', 2.0);
@@ -172,14 +172,14 @@ export const ThreeGlassBeacon: React.FC<ThreeGlassBeaconProps> = ({ pose, intens
 
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(severityColorOklab(intensity / 100)),
-      metalness: 0.06,
-      roughness: 0.12,
-      transmission: 0.86,
-      thickness: 1.15,
-      ior: 1.5,
+      metalness: 0.12,
+      roughness: 0.08,
+      transmission: 0.78,
+      thickness: 0.9,
+      ior: 1.52,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.55,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.9,
     });
 
     const coreGeo = new THREE.OctahedronGeometry(0.46, 1);

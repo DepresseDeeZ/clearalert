@@ -180,9 +180,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* Fresh Full-Width Interactive 3D Stage Hero */}
         <section className="pt-10 pb-14 sm:pt-14 sm:pb-20">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1 font-mono-data text-[11px] uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: activeAccent }} />
-              Official feeds · 20 languages · Mobile AR Escape
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1 font-mono-data text-[10.5px] sm:text-[11px] uppercase tracking-[0.05em] text-[var(--ink-secondary)] whitespace-nowrap">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: activeAccent }} />
+              20 languages · Mobile AR Escape
             </div>
             <h1 className="mt-5 text-[clamp(2.25rem,5.2vw,4.15rem)] font-semibold leading-[1.04] tracking-[-0.032em] text-[var(--ink-primary)]">
               Clear instructions before the storm hits home.

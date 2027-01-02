@@ -10,7 +10,7 @@
   --bg-surface-2: #161618;
   --bg-subtle: #161618;
   --bg-elevated: #1C1C1F;
-  --bg-glass: rgba(17, 17, 19, 0.72);
+  --bg-glass: rgba(12, 12, 14, 0.90);
 
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
@@ -56,7 +56,7 @@
   --bg-surface-2: #ECEEF2;
   --bg-subtle: #ECEEF2;
   --bg-elevated: #FFFFFF;
-  --bg-glass: rgba(255, 255, 255, 0.78);
+  --bg-glass: rgba(255, 255, 255, 0.92);
 
   --border-subtle: rgba(15, 23, 42, 0.10);
   --border-strong: rgba(15, 23, 42, 0.20);
@@ -132,8 +132,8 @@
 /* Liquid Glass navigation rail utility (never layered over active warning copy) */
 .liquid-glass {
   background: var(--bg-glass);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
   border: 1px solid var(--border-subtle);
 }
 
