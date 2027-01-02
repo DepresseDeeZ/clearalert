@@ -118,11 +118,11 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   const [ttsCached, setTtsCached] = useState(false);
   const [ttsLoading, setTtsLoading] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
-  const [ttsSourceLabel, setTtsSourceLabel] = useState<string>('Gemini TTS ready');
+  const [ttsSourceLabel, setTtsSourceLabel] = useState<string>('Gemini 3.8 native voice (on tap)');
   const [expandedWhy, setExpandedWhy] = useState<Record<string, boolean>>({});
   const [showEvidence, setShowEvidence] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const ttsCacheRef = useRef<Map<string, string>>(new Map());
+  const ttsCacheRef = useRef<Map<string, { src: string; label: string; model: string }>>(new Map());
   const cacheKey = `${language}:${plan.spokenScript}`;
 
   // Grounded Q&A state
@@ -140,35 +140,19 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
   const [piRelay, setPiRelay] = useState<PiRelayStatus | null>(null);
   const [showPiPayload, setShowPiPayload] = useState(false);
 
-  // Pre-fetch Gemini TTS WAV so tapping Listen plays instantly
+  // Update cached badge state without auto-calling /api/tts on mount (preserves daily TTS quota)
   useEffect(() => {
-    setTtsCached(ttsCacheRef.current.has(cacheKey));
-    if (!plan.spokenScript || ttsCacheRef.current.has(cacheKey)) return;
-    let cancelled = false;
-    fetch(apiUrl('/api/tts'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: plan.spokenScript, language }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (!cancelled && data?.mode === 'live-tts' && data?.audioBase64) {
-          ttsCacheRef.current.set(
-            cacheKey,
-            `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`
-          );
-          setTtsCached(true);
-          setTtsError(null);
-          setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
-        }
-      })
-      .catch(() => {
-        // silent background prefetch fallback on click
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cacheKey, language, plan.spokenScript]);
+    const existing = ttsCacheRef.current.get(cacheKey);
+    setTtsCached(Boolean(existing));
+    if (existing) {
+      setTtsSourceLabel(existing.label);
+    } else {
+      const nativeHint =
+        language === 'de' ? 'de-de-advisor-3' : language === 'hi' ? 'hi-in-advisor-1' : 'Kore';
+      setTtsSourceLabel(`Gemini 3.8 (${nativeHint}) on tap`);
+    }
+    setTtsError(null);
+  }, [cacheKey, language]);
 
   // Fetch honest Raspberry Pi local relay preview contract
   useEffect(() => {
@@ -245,6 +229,21 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       hour12: false,
     })}`;
 
+  const pickNativeBrowserVoice = (lang: Language): SpeechSynthesisVoice | null => {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    const matches = voices.filter((v) => v.lang.toLowerCase().startsWith(lang));
+    if (matches.length === 0) return null;
+    const preferred = matches.find((v) =>
+      lang === 'de'
+        ? /google deutsch|hedda|katja|anna|stefan/i.test(v.name)
+        : lang === 'hi'
+        ? /google .*hindi|हिन्दी|hemant|kalpana|swara/i.test(v.name)
+        : /google|aria|samantha|natural/i.test(v.name)
+    );
+    return preferred || matches[0];
+  };
+
   const handleToggleSpeech = async () => {
     if (speaking) {
       stopSpeech();
@@ -252,10 +251,10 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
     }
     setTtsError(null);
     setSpeaking(true);
-    const cachedSrc = ttsCacheRef.current.get(cacheKey);
-    if (cachedSrc) {
+    const cached = ttsCacheRef.current.get(cacheKey);
+    if (cached) {
       try {
-        const audio = new Audio(cachedSrc);
+        const audio = new Audio(cached.src);
         audioRef.current = audio;
         audio.onended = () => setSpeaking(false);
         audio.onerror = () => setSpeaking(false);
@@ -263,7 +262,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         onRecordEvidence?.({
           capability: 'tts',
           trigger: 'Listen button',
-          model: 'gemini-3.8-flash-lite-tts',
+          model: cached.model,
           status: 'success',
           latencyMs: 0,
           cached: true,
@@ -275,7 +274,8 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
     }
     setTtsLoading(true);
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 4500);
+    const timer = window.setTimeout(() => controller.abort(), 16000);
+    let rateLimited = false;
     try {
       const resp = await fetch(apiUrl('/api/tts'), {
         method: 'POST',
@@ -288,17 +288,18 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       setTtsLoading(false);
       if (resp.ok && data.mode === 'live-tts' && data.audioBase64) {
         const src = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
-        ttsCacheRef.current.set(cacheKey, src);
+        const modelLabel = data.model || 'gemini-3.8-flash-tts';
+        const voiceLabel = data.voice || 'Kore';
+        const label = data.cached
+          ? `${modelLabel} · ${voiceLabel} (cached)`
+          : `${modelLabel} · ${voiceLabel}`;
+        ttsCacheRef.current.set(cacheKey, { src, label, model: modelLabel });
         setTtsCached(true);
-        setTtsSourceLabel(
-          data.cached
-            ? `${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'} (cached)`
-            : `${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`
-        );
+        setTtsSourceLabel(label);
         onRecordEvidence?.({
           capability: 'tts',
           trigger: 'Listen button',
-          model: data.model || 'gemini-3.8-flash-lite-tts',
+          model: modelLabel,
           status: 'success',
           latencyMs: Number(data.latencyMs || 0),
           cached: Boolean(data.cached),
@@ -311,12 +312,12 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         await audio.play();
         return;
       }
-      setTtsError('Switched to instant device voice because Gemini audio was unavailable.');
-      setTtsSourceLabel('Instant device voice');
+      rateLimited = Boolean(data?.rateLimited);
+      setTtsSourceLabel(rateLimited ? 'Gemini TTS quota reached' : 'Gemini TTS unavailable');
       onRecordEvidence?.({
         capability: 'tts',
         trigger: 'Listen button',
-        model: 'gemini-3.8-flash-lite-tts',
+        model: 'gemini-3.8-flash-tts',
         status: 'unavailable',
         latencyMs: 0,
         cached: false,
@@ -325,20 +326,35 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
     } catch {
       window.clearTimeout(timer);
       setTtsLoading(false);
-      setTtsError('Gemini audio took longer than 4.5s. Using instant device voice.');
-      setTtsSourceLabel('Instant device voice');
+      setTtsSourceLabel('Gemini TTS timed out');
     }
-    if ('speechSynthesis' in window) {
+
+    const nativeVoice = pickNativeBrowserVoice(language);
+    if ('speechSynthesis' in window && (language === 'en' || nativeVoice)) {
       const utterance = new SpeechSynthesisUtterance(plan.spokenScript);
       const langMeta = LANGUAGE_OPTIONS.find((l) => l.code === language);
-      utterance.lang = langMeta?.bcp47 || 'en-US';
-      utterance.rate = 0.96;
+      utterance.lang = nativeVoice?.lang || langMeta?.bcp47 || 'en-US';
+      if (nativeVoice) utterance.voice = nativeVoice;
+      utterance.rate = 0.95;
       utterance.onend = () => setSpeaking(false);
       utterance.onerror = () => setSpeaking(false);
+      setTtsError(
+        rateLimited
+          ? `Gemini TTS daily quota reached. Using native device voice (${nativeVoice?.name || utterance.lang}).`
+          : `Gemini audio unavailable right now. Using native device voice (${nativeVoice?.name || utterance.lang}).`
+      );
+      setTtsSourceLabel(`Device voice (${utterance.lang})`);
       window.speechSynthesis.speak(utterance);
-    } else {
-      setSpeaking(false);
+      return;
     }
+
+    const langName = language === 'de' ? 'German' : 'Hindi';
+    setTtsError(
+      rateLimited
+        ? `Gemini TTS daily quota reached and this device has no native ${langName} browser voice installed. Read the steps above or retry later.`
+        : `Gemini TTS is unavailable and this device has no native ${langName} browser voice installed. Read the steps above or retry later.`
+    );
+    setSpeaking(false);
   };
 
   const handleAsk = async (presetQuestion?: string) => {
@@ -719,7 +735,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                   ) : (
                     <Volume2 className="h-4 w-4" />
                   )}
-                  <span>{ttsLoading ? 'Generating audio...' : speaking ? copy.stopBtn : copy.speakBtn}</span>
+                  <span>{ttsLoading ? 'Generating native Gemini voice...' : speaking ? copy.stopBtn : copy.speakBtn}</span>
                 </button>
 
                 <button
