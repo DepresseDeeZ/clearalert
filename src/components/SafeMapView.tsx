@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { AlertCircle, ExternalLink, Navigation, X } from 'lucide-react';
+import { AlertCircle, Crosshair, ExternalLink, Navigation, X } from 'lucide-react';
 import { CityPreset, Language, OfficialAlert, Shelter } from '../lib/types';
 import { UI_COPY } from '../lib/i18n';
 import { apiUrl } from '../lib/apiBase';
@@ -13,6 +13,22 @@ interface RouteInfo {
   durationMin: number;
   source: string;
   points: [number, number][];
+}
+
+interface LiveCoords {
+  lat: number;
+  lon: number;
+  accuracyMeters?: number;
+}
+
+function haversineKmLocal(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (v: number) => (v * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function decodePolyline(encoded: string): [number, number][] {
@@ -64,18 +80,100 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const routeLayerRef = useRef<L.Polyline | null>(null);
+  const lastShelterFetchKeyRef = useRef<string>('');
+  const [liveCoords, setLiveCoords] = useState<LiveCoords | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<'requesting' | 'live' | 'denied' | 'unavailable'>('requesting');
+  const [gpsShelters, setGpsShelters] = useState<Shelter[] | null>(null);
+  const [gpsShelterSource, setGpsShelterSource] = useState<string | null>(null);
+  const [gpsLoadingShelters, setGpsLoadingShelters] = useState(false);
   const [selectedShelterId, setSelectedShelterId] = useState<string | null>(null);
   const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null);
   const [routingLoading, setRoutingLoading] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
   const hasOfficialPolygon = Boolean(alert.geometry && alert.geometry.type && alert.geometry.coordinates);
 
-  // Clear route when city changes
+  const originLat = liveCoords?.lat ?? city.lat;
+  const originLon = liveCoords?.lon ?? city.lon;
+  const activeShelters = gpsShelters ?? shelters;
+  const activeShelterSource = gpsShelterSource ?? shelterSource;
+  const activeLoading = gpsLoadingShelters || loading;
+
+  const fetchSheltersForOrigin = useCallback(async (lat: number, lon: number) => {
+    const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+    if (lastShelterFetchKeyRef.current === key) return;
+    lastShelterFetchKeyRef.current = key;
+    setGpsLoadingShelters(true);
+    try {
+      const resp = await fetch(apiUrl(`/api/shelters?lat=${lat}&lon=${lon}`));
+      const data = await resp.json();
+      if (resp.ok && data?.ok) {
+        setGpsShelters(Array.isArray(data.shelters) ? data.shelters : []);
+        setGpsShelterSource(String(data.source || 'Live location lookup'));
+      }
+    } catch {
+      // keep existing fallback list
+    } finally {
+      setGpsLoadingShelters(false);
+    }
+  }, []);
+
+  const requestLiveLocation = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('unavailable');
+      return;
+    }
+    setGpsStatus('requesting');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const next = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracyMeters: Math.round(pos.coords.accuracy || 0),
+        };
+        setLiveCoords(next);
+        setGpsStatus('live');
+        if (haversineKmLocal(next.lat, next.lon, city.lat, city.lon) > 0.5) {
+          fetchSheltersForOrigin(next.lat, next.lon);
+        }
+      },
+      () => {
+        setGpsStatus('denied');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
+  }, [city.lat, city.lon, fetchSheltersForOrigin]);
+
+  // Always attempt to lock the user's current live GPS position as the starting point on mount
   useEffect(() => {
-    setSelectedShelterId(null);
-    setRouteInfo(null);
-    setRouteError(null);
-  }, [city.id]);
+    requestLiveLocation();
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setLiveCoords({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracyMeters: Math.round(pos.coords.accuracy || 0),
+        });
+        setGpsStatus('live');
+      },
+      () => {
+        // leave current status if watch fails
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 }
+    );
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [requestLiveLocation]);
+
+  // Clear route when city changes while GPS is not active
+  useEffect(() => {
+    if (!liveCoords) {
+      setSelectedShelterId(null);
+      setRouteInfo(null);
+      setRouteError(null);
+    }
+  }, [city.id, liveCoords]);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -86,7 +184,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     }
 
     const map = L.map(mapContainerRef.current, {
-      center: [city.lat, city.lon],
+      center: [originLat, originLon],
       zoom: 13,
       scrollWheelZoom: false,
     });
@@ -96,7 +194,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
       maxZoom: 18,
     }).addTo(map);
 
-    const boundsPoints: [number, number][] = [[city.lat, city.lon]];
+    const boundsPoints: [number, number][] = [[originLat, originLon]];
 
     // ONLY draw a hazard boundary if authoritative GeoJSON polygon data is provided.
     // Never render a synthetic circle around the user's coordinates as an official zone.
@@ -123,15 +221,21 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
 
     const homeIcon = L.divIcon({
       className: 'custom-home-pin',
-      html: `<div style="width:14px;height:14px;border-radius:50%;background:#FFFFFF;border:3px solid #09090B;box-shadow:0 0 0 4px rgba(255,255,255,0.22);"></div>`,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
+      html: liveCoords
+        ? `<div style="width:16px;height:16px;border-radius:50%;background:#3B82F6;border:3px solid #FAFAFA;box-shadow:0 0 0 6px rgba(59,130,246,0.32);"></div>`
+        : `<div style="width:14px;height:14px;border-radius:50%;background:#FFFFFF;border:3px solid #09090B;box-shadow:0 0 0 4px rgba(255,255,255,0.22);"></div>`,
+      iconSize: liveCoords ? [16, 16] : [14, 14],
+      iconAnchor: liveCoords ? [8, 8] : [7, 7],
     });
-    L.marker([city.lat, city.lon], { icon: homeIcon })
+    L.marker([originLat, originLon], { icon: homeIcon })
       .addTo(map)
-      .bindPopup(`<strong>Selected Area (${city.name})</strong>`);
+      .bindPopup(
+        liveCoords
+          ? `<strong>Your live location</strong><br/><span style="font-size:12px;color:#A1A1AA">Accuracy ~${liveCoords.accuracyMeters || 0} m</span>`
+          : `<strong>Selected Area (${city.name})</strong><br/><span style="font-size:12px;color:#A1A1AA">Enable location permission for exact GPS start.</span>`
+      );
 
-    shelters.forEach((s) => {
+    activeShelters.forEach((s) => {
       boundsPoints.push([s.lat, s.lon]);
       const color = s.type === 'hospital' ? '#60A5FA' : s.type === 'fire_station' ? '#F59E0B' : '#2DD4BF';
       const isSelected = s.id === selectedShelterId;
@@ -142,7 +246,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
-      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${city.lat},${city.lon}&destination=${s.lat},${s.lon}`;
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLon}&destination=${s.lat},${s.lon}`;
       L.marker([s.lat, s.lon], { icon })
         .addTo(map)
         .bindPopup(
@@ -150,7 +254,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
         );
     });
 
-    if (polygonBounds) {
+    if (polygonBounds && !liveCoords) {
       map.fitBounds(polygonBounds, { padding: [32, 32], maxZoom: 13 });
     } else if (boundsPoints.length > 1) {
       map.fitBounds(L.latLngBounds(boundsPoints), { padding: [40, 40], maxZoom: 14 });
@@ -163,7 +267,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
       map.remove();
       mapInstanceRef.current = null;
     };
-  }, [city.lat, city.lon, city.name, hasOfficialPolygon, alert.geometry, alert.source, alert.issuingAuthority, shelters, selectedShelterId]);
+  }, [originLat, originLon, city.name, liveCoords, hasOfficialPolygon, alert.geometry, alert.source, alert.issuingAuthority, activeShelters, selectedShelterId]);
 
   // Draw or clear active street route polyline without recreating the whole map
   useEffect(() => {
@@ -196,8 +300,8 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          originLat: city.lat,
-          originLon: city.lon,
+          originLat,
+          originLon,
           destLat: shelter.lat,
           destLon: shelter.lon,
           mode: 'WALK',
@@ -212,7 +316,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
       const points: [number, number][] = data.encodedPolyline
         ? decodePolyline(data.encodedPolyline)
         : [
-            [city.lat, city.lon],
+            [originLat, originLon],
             [shelter.lat, shelter.lon],
           ];
       setRouteInfo({
@@ -230,33 +334,41 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     }
   };
 
+  const originLabel =
+    gpsStatus === 'live' && liveCoords
+      ? `Start: Your live GPS (${liveCoords.lat.toFixed(4)}, ${liveCoords.lon.toFixed(4)})`
+      : gpsStatus === 'requesting'
+      ? 'Requesting live GPS location...'
+      : `Location permission off (using ${city.name})`;
+
   return (
     <div className="space-y-4">
-      {/* Geometry precision & source attribution bar */}
+      {/* Geometry precision & live GPS origin bar */}
       <div
         data-tour="map-panel"
         className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3 text-[12.5px]"
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#A1A1AA]">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                gpsStatus === 'live' ? 'bg-blue-400' : gpsStatus === 'requesting' ? 'bg-[#F59E0B]' : 'bg-zinc-500'
+              }`}
+            />
+            <strong className="text-[#FAFAFA]">{originLabel}</strong>
+          </span>
           <span>
             <strong className="text-[#FAFAFA]">Authority:</strong> {alert.issuingAuthority || alert.source}
           </span>
-          <span>
-            <strong className="text-[#FAFAFA]">Issued:</strong>{' '}
-            {new Date(alert.issuedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
-          </span>
-          {alert.expiresAt && (
-            <span>
-              <strong className="text-[#FAFAFA]">Valid until:</strong>{' '}
-              {new Date(alert.expiresAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
-            </span>
-          )}
         </div>
-        <span className="font-mono-data text-[11px] text-[#71717A]">
-          {hasOfficialPolygon
-            ? 'Geometry: Official GeoJSON polygon'
-            : 'Geometry: Point-only (no artificial danger circle drawn)'}
-        </span>
+        <button
+          type="button"
+          onClick={requestLiveLocation}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#161618] px-3 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.26] cursor-pointer"
+        >
+          <Crosshair className="h-3.5 w-3.5 text-[#2DD4BF]" />
+          {gpsStatus === 'live' ? 'Recenter live GPS' : 'Use live location'}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
@@ -265,7 +377,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
             <div>
               <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-white">{copy.safeHavensTitle}</h2>
               <p className="text-[12.5px] text-zinc-500">
-                {loading ? 'Refreshing nearby facilities...' : shelterSource}
+                {activeLoading ? 'Refreshing nearby facilities...' : activeShelterSource}
               </p>
             </div>
             <div className="flex items-center gap-4 text-[11.5px] text-zinc-400">
@@ -279,10 +391,10 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
             <div
               ref={mapContainerRef}
               className="ac-dark-map h-[460px] w-full overflow-hidden rounded-xl border border-white/[0.08]"
-              aria-label={`Safe facilities map for ${city.name}`}
+              aria-label={`Safe facilities map centered at ${gpsStatus === 'live' ? 'your live GPS location' : city.name}`}
             />
             {routeInfo && (
-              <div className="absolute bottom-3 left-3 right-3 z-[400] flex items-center justify-between gap-3 rounded-xl border border-white/[0.14] bg-[#111113]/95 px-3.5 py-2.5 backdrop-blur-md">
+              <div className="absolute bottom-8 left-3 right-3 z-[400] flex items-center justify-between gap-3 rounded-xl border border-white/[0.14] bg-[#111113]/95 px-3.5 py-2.5 backdrop-blur-md">
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-semibold text-[#FAFAFA]">
                     Route to {routeInfo.shelterName}
@@ -323,10 +435,10 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
         <SpotlightCard className="p-5 md:col-span-5">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-[14.5px] font-semibold text-white">Nearest verified facilities</h3>
-            <span className="font-mono-data text-[12px] text-zinc-500">{shelters.length} listed</span>
+            <span className="font-mono-data text-[12px] text-zinc-500">{activeShelters.length} listed</span>
           </div>
 
-          {shelters.length === 0 ? (
+          {activeShelters.length === 0 ? (
             <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-6 text-center space-y-2">
               <p className="text-[13.5px] font-medium text-[#FAFAFA]">
                 No verified facilities available right now
@@ -335,7 +447,7 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
                 ClearAlert never substitutes shelters from another city. Call {city.emergencyNumbers[0].number} or search Google Maps directly.
               </p>
               <a
-                href={`https://www.google.com/maps/search/hospital+OR+emergency+shelter/@${city.lat},${city.lon},13z`}
+                href={`https://www.google.com/maps/search/hospital+OR+emergency+shelter/@${originLat},${originLon},13z`}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#161618] px-3.5 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.24]"
@@ -345,8 +457,8 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
             </div>
           ) : (
             <div className="divide-y divide-white/[0.07] border-t border-b border-white/[0.07] max-h-[430px] overflow-y-auto pr-1">
-              {shelters.map((s) => {
-                const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${city.lat},${city.lon}&destination=${s.lat},${s.lon}`;
+              {activeShelters.map((s) => {
+                const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLon}&destination=${s.lat},${s.lon}`;
                 const dot = s.type === 'hospital' ? 'bg-blue-400' : s.type === 'fire_station' ? 'bg-amber-400' : 'bg-[#2DD4BF]';
                 const isSelected = selectedShelterId === s.id;
                 return (
