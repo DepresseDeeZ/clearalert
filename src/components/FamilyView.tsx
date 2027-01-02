@@ -23,7 +23,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
   cityName,
   language,
   familyCode,
-  syncStatus = 'Local only',
+  syncStatus = 'Saved on this device',
   syncing = false,
   onJoinCode,
   onSyncNow,
@@ -106,7 +106,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
             <span className="font-mono-data text-[12px] text-[#A1A1AA]">{syncStatus}</span>
           </div>
           <p className="pl-6 text-[11.5px] text-zinc-500">
-            Manual sync by room code across web and mobile. Preview server storage is temporary across cold restarts.
+            Share your room code so family members can check in from any phone or browser.
           </p>
         </div>
         <form

@@ -154,7 +154,7 @@ export const HouseholdOnboardingDialog: React.FC<HouseholdOnboardingDialogProps>
                 : 'Add household members or pets'}
             </h2>
             <p className="text-[12.5px] text-[#71717A] mt-0.5">
-              Saved privately to your Supabase account. No demo names or sample family members are added.
+              Used to personalize alerts and emergency supplies.
             </p>
           </div>
         </div>
@@ -370,7 +370,7 @@ export const HouseholdOnboardingDialog: React.FC<HouseholdOnboardingDialogProps>
             >
               {step === 2 ? (
                 <>
-                  <Check className="h-4 w-4" /> Save profile to cloud
+                  <Check className="h-4 w-4" /> Save
                 </>
               ) : (
                 <>

@@ -41,7 +41,7 @@ export const AuthDialog: React.FC<AuthDialogProps> = ({
   const handleGoogleSignIn = async () => {
     setError(null);
     if (!isSupabaseConfigured || !supabase) {
-      setError('Google Sign-In needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY connected to a Supabase project. You can use email sign-in below right now.');
+      setError('Google Sign-In is not available right now. You can sign in with email below.');
       return;
     }
     setGoogleLoading(true);
@@ -259,7 +259,7 @@ export const AuthDialog: React.FC<AuthDialogProps> = ({
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
               <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[#71717A]">
                 <Shield className="h-3.5 w-3.5" />
-                Passwords hashed with scrypt
+                Private encrypted account
               </span>
               <button
                 type="submit"

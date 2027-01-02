@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import NumberFlow from '@number-flow/react';
 import {
   ArrowRight,
   Compass,
+  Download,
+  ExternalLink,
   Globe,
   Layers,
   MapPin,
@@ -11,6 +13,7 @@ import {
   Smartphone,
   Volume2,
   WifiOff,
+  X,
 } from 'lucide-react';
 import {
   BeaconPose,
@@ -66,7 +69,7 @@ const SCENARIO_STACK = [
     label: 'Extreme Heat',
     tag: 'SAMPLE PREVIEW',
     tone: '#F59E0B',
-    agency: 'DWD BrightSky · Germany',
+    agency: 'German Weather Service (DWD) · Germany',
     headline: 'Stay indoors from 11:00 to 17:00 and sip water hourly.',
     note: 'Close sunlit blinds early and check on older relatives even if they feel fine.',
     dial: '112',
@@ -84,7 +87,7 @@ const SCENARIO_STACK = [
 ];
 
 const COVERAGE = [
-  { city: 'Germany', country: 'DE', source: 'DWD BrightSky API', dial: '112', status: 'Live DWD' },
+  { city: 'Germany', country: 'DE', source: 'German Weather Service (DWD)', dial: '112', status: 'Live DWD' },
   { city: 'Los Angeles', country: 'US', source: 'NOAA National Weather Service', dial: '911', status: 'Live CAP' },
   { city: 'New York', country: 'US', source: 'NOAA National Weather Service', dial: '911', status: 'Live CAP' },
   { city: 'Mumbai', country: 'IN', source: 'UN/EC GDACS and USGS', dial: '112', status: 'Global watch' },
@@ -128,6 +131,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [pose, setPose] = useState<BeaconPose>('calm');
   const [intensity, setIntensity] = useState<number>(12);
   const [cardIndex, setCardIndex] = useState<number>(0);
+  const [iosModalOpen, setIosModalOpen] = useState<boolean>(false);
+  const iosDialogRef = useRef<HTMLDialogElement | null>(null);
+
+  useEffect(() => {
+    const dialog = iosDialogRef.current;
+    if (!dialog) return;
+    if (iosModalOpen && !dialog.open) dialog.showModal();
+    else if (!iosModalOpen && dialog.open) dialog.close();
+  }, [iosModalOpen]);
+
+  const ANDROID_APK_URL =
+    'https://github.com/DepresseDeeZ/clearalert-mobile/releases/latest/download/ClearAlert-Android.apk';
 
   const activeAccent = severityColorOklab(intensity / 100);
   const currentCard = SCENARIO_STACK[cardIndex];
@@ -181,8 +196,47 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       />
 
       <main className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6">
+        {/* Top Mobile App Download Strip (Android APK + Apple iOS) */}
+        <div className="pt-5 sm:pt-7">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl px-4 py-3.5 sm:px-5">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 text-[#2DD4BF]">
+                <Smartphone className="h-4.5 w-4.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
+                  Get more features on the ClearAlert mobile app
+                </div>
+                <p className="text-[12px] text-[var(--ink-secondary)]">
+                  Live camera AR Escape, turn-by-turn voice directions, compass radar, and offline alerts.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={ANDROID_APK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3.5 text-[12.5px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90 whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Android
+              </a>
+              <button
+                type="button"
+                onClick={() => setIosModalOpen(true)}
+                className="inline-flex h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[12.5px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-surface-2)] cursor-pointer whitespace-nowrap"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                Apple (iOS)
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Fresh Full-Width Interactive 3D Stage Hero */}
-        <section className="pt-10 pb-14 sm:pt-14 sm:pb-20">
+        <section className="pt-8 pb-14 sm:pt-12 sm:pb-20">
           <div className="mx-auto max-w-3xl text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1 font-mono-data text-[10.5px] sm:text-[11px] uppercase tracking-[0.05em] text-[var(--ink-secondary)] whitespace-nowrap">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: activeAccent }} />
@@ -401,8 +455,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </p>
                 <div className="flex flex-wrap gap-3 pt-1 text-[11.5px] font-mono-data text-[var(--ink-muted)]">
                   <span className="inline-flex items-center gap-1"><Compass className="h-3.5 w-3.5 text-[#2DD4BF]" /> Live GPS heading</span>
-                  <span className="inline-flex items-center gap-1"><Volume2 className="h-3.5 w-3.5 text-[#818CF8]" /> Torch &amp; voice</span>
+                  <span className="inline-flex items-center gap-1"><Volume2 className="h-3.5 w-3.5 text-[#818CF8]" /> Voice turns &amp; mute</span>
                   <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-[var(--ink-secondary)]" /> 2D map toggle</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <a
+                    href={ANDROID_APK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3.5 text-[12.5px] font-semibold text-[var(--bg-canvas)] hover:opacity-90"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download Android APK
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setIosModalOpen(true)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-2)] px-3.5 text-[12.5px] font-semibold text-[var(--ink-primary)] hover:border-[var(--ink-primary)]/40 cursor-pointer"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" /> Get on Apple (iOS)
+                  </button>
                 </div>
               </div>
             </div>
@@ -507,9 +578,77 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
         <footer className="flex flex-col items-start justify-between gap-3 border-t border-[var(--border-subtle)] py-8 text-[12.5px] text-[var(--ink-muted)] sm:flex-row sm:items-center">
           <span>ClearAlert · Grounded multilingual emergency guidance</span>
-          <span>NOAA NWS · DWD BrightSky · UN/EC GDACS · USGS · Open-Meteo · Google Maps</span>
+          <span>NOAA NWS · German Weather Service (DWD) · UN/EC GDACS · USGS · Open-Meteo · Google Maps</span>
         </footer>
       </main>
+
+      <dialog
+        ref={iosDialogRef}
+        className="clear-dialog"
+        onCancel={(e) => {
+          e.preventDefault();
+          setIosModalOpen(false);
+        }}
+        onClick={(e) => {
+          if (e.target === iosDialogRef.current) setIosModalOpen(false);
+        }}
+        aria-labelledby="ios-modal-title"
+      >
+        <div className="p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="ios-modal-title" className="text-[18px] font-semibold text-[#FAFAFA]">
+                ClearAlert for iPhone &amp; iPad
+              </h2>
+              <p className="text-[12.5px] text-[#A1A1AA] mt-0.5">
+                The App Store build is in preparation. Two ways to use ClearAlert on Apple devices today:
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIosModalOpen(false)}
+              aria-label="Close Apple iOS dialog"
+              className="h-8 w-8 rounded-lg border border-white/[0.10] flex items-center justify-center text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            <div className="rounded-xl border border-white/[0.08] bg-[#161618] p-4 space-y-1">
+              <div className="text-[13.5px] font-semibold text-[#FAFAFA]">1. Install the Web App via Safari</div>
+              <p className="text-[12.5px] leading-relaxed text-[#A1A1AA]">
+                Open <strong className="text-[#FAFAFA]">clearalert.umangraval.me</strong> in Safari, tap <strong className="text-[#FAFAFA]">Share</strong>, then tap <strong className="text-[#FAFAFA]">Add to Home Screen</strong> for instant full-screen offline access.
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#161618] p-4 space-y-2">
+              <div className="text-[13.5px] font-semibold text-[#FAFAFA]">2. Native AR Escape preview (Expo Go / Xcode)</div>
+              <p className="text-[12.5px] leading-relaxed text-[#A1A1AA]">
+                Clone the open-source mobile app to run the live camera AR HUD and turn-by-turn voice navigation directly on iOS.
+              </p>
+              <a
+                href="https://github.com/DepresseDeeZ/clearalert-mobile"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-[#09090B] px-3.5 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.28]"
+              >
+                View iOS / Mobile source
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2 border-t border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setIosModalOpen(false)}
+              className="h-9 rounded-xl bg-[#FAFAFA] px-4 text-[13px] font-semibold text-[#09090B] hover:bg-white cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 };

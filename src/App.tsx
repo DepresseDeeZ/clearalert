@@ -109,7 +109,7 @@ export function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [accountSyncStatus, setAccountSyncStatus] = useState<string>('Local only');
+  const [accountSyncStatus, setAccountSyncStatus] = useState<string>('Saved on this device');
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [familyCode, setFamilyCode] = useState<string>(() => initial.familyCode || generateFamilyCode());
   const [familySyncStatus, setFamilySyncStatus] = useState<string>('Ready to sync');
@@ -328,7 +328,7 @@ export function App() {
           displayName: cloud.displayName || metaName,
           familyCode: cloud.familyCode,
         });
-        setAccountSyncStatus('Synced with Supabase');
+        setAccountSyncStatus('Saved');
         setOnboardingOpen(false);
       } else {
         const freshCode = cloud?.familyCode || generateFamilyCode();
@@ -350,7 +350,7 @@ export function App() {
           onboardingCompleted: false,
         }));
         setSupplies(buildDefaultSupplies(DEFAULT_PROFILE));
-        setAccountSyncStatus('Complete your household profile');
+        setAccountSyncStatus('Complete your profile');
         setOnboardingOpen(true);
       }
     };
@@ -393,7 +393,7 @@ export function App() {
         .then((res) => {
           if (res.ok) {
             setAccountSyncStatus(
-              `Synced to Supabase · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+              `Saved · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
             );
           }
         })
@@ -1123,7 +1123,7 @@ export function App() {
               setAuthToken(token);
               setAuthUser(user);
               if (user.familyCode) setFamilyCode(user.familyCode);
-              setAccountSyncStatus('Signed in & syncing');
+              setAccountSyncStatus('Saved');
             }}
             onSignOut={() => {
               supabase?.auth.signOut().catch(() => {});
@@ -1135,7 +1135,7 @@ export function App() {
               setProfile(DEFAULT_PROFILE);
               setSupplies(buildDefaultSupplies(DEFAULT_PROFILE));
               setFamilyCode(generateFamilyCode());
-              setAccountSyncStatus('Signed out (local mode)');
+              setAccountSyncStatus('Signed out');
             }}
           />
         )}
@@ -1159,7 +1159,7 @@ export function App() {
                   supplies: nextSupplies,
                   onboardingCompleted: true,
                 });
-                setAccountSyncStatus(res.ok ? 'Synced to Supabase' : 'Saved locally (sync pending)');
+                setAccountSyncStatus(res.ok ? 'Saved' : 'Saved on this device');
               }
             }}
             onSkip={() => setOnboardingOpen(false)}
