@@ -99,10 +99,15 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
       {/* Shared Family Room Sync Bar */}
       <div data-tour="family-room">
         <SpotlightCard className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5 text-[13px]">
-          <Users className="h-4 w-4 text-[#2DD4BF]" />
-          <span className="font-medium text-[#FAFAFA]">Room sync:</span>
-          <span className="font-mono-data text-[12px] text-[#A1A1AA]">{syncStatus}</span>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 text-[13px]">
+            <Users className="h-4 w-4 text-[#2DD4BF]" />
+            <span className="font-medium text-[#FAFAFA]">Room sync:</span>
+            <span className="font-mono-data text-[12px] text-[#A1A1AA]">{syncStatus}</span>
+          </div>
+          <p className="pl-6 text-[11.5px] text-zinc-500">
+            Manual sync by room code across web and mobile. Preview server storage is temporary across cold restarts.
+          </p>
         </div>
         <form
           onSubmit={(e) => {
@@ -112,18 +117,21 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
           }}
           className="flex items-center gap-2"
         >
+          <label htmlFor="family-room-code" className="text-[12px] text-zinc-400 whitespace-nowrap">
+            Room code
+          </label>
           <input
+            id="family-room-code"
             type="text"
             value={joinInput}
             onChange={(e) => setJoinInput(e.target.value.toUpperCase())}
             placeholder="CA-4829"
             maxLength={12}
-            aria-label="Family room code"
-            className="h-9 w-32 rounded-lg border border-white/[0.10] bg-[#09090B] px-3 font-mono-data text-[12.5px] text-[#FAFAFA]"
+            className="h-10 w-32 rounded-lg border border-white/[0.10] bg-[#09090B] px-3 font-mono-data text-[12.5px] text-[#FAFAFA]"
           />
           <button
             type="submit"
-            className="h-9 rounded-lg border border-white/[0.12] bg-[#161618] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.24] cursor-pointer"
+            className="h-10 rounded-lg border border-white/[0.12] bg-[#161618] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.24] cursor-pointer whitespace-nowrap"
           >
             Join code
           </button>

@@ -133,7 +133,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         cta={
           <button
             onClick={onLaunchApp}
-            className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3.5 text-[12.5px] font-semibold text-[#09090B] transition-colors hover:bg-white cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3.5 text-[12.5px] font-semibold text-[#09090B] transition-colors hover:bg-white cursor-pointer"
           >
             Open App
             <ArrowRight className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     NWS · Los Angeles
                   </span>
                 </div>
-                <GroundedBadge label="Grounded" latencyMs={1980} />
+                <GroundedBadge label="Sample preview" />
               </div>
 
               <h2 className="mt-5 text-[21px] font-semibold leading-[1.28] tracking-[-0.02em] text-[#FAFAFA]">
@@ -266,14 +266,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* Aceternity UI / Magic UI: Asymmetric Bento Grid */}
-        <section id="capabilities" className="border-t border-white/[0.08] py-16 sm:py-20">
-          <div className="max-w-2xl">
-            <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">
-              System architecture
-            </p>
-            <h2 className="mt-2.5 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
-              Clear instructions when every minute counts.
-            </h2>
+        <section id="capabilities" className="scroll-mt-24 border-t border-white/[0.08] py-16 sm:py-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">
+                System architecture
+              </p>
+              <h2 className="mt-2.5 text-[clamp(1.65rem,3vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.025em] text-[#FAFAFA]">
+                Clear instructions when every minute counts.
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-2.5 font-mono-data text-[12px] text-[#A1A1AA]">
+              <span>Temp <strong className="text-[#FAFAFA]">{liveTemp.toFixed(1)}°C</strong></span>
+              <span>Wind <strong className="text-[#FAFAFA]">{Math.round(liveWind)} km/h</strong></span>
+              <span>Rain <strong className="text-[#FAFAFA]">{liveRain.toFixed(1)} mm</strong></span>
+            </div>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-6">
@@ -294,25 +301,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Structured JSON outputs pair each recommendation with a one-sentence explanation and verbatim excerpt, grouped into Do Now, Do Soon, and Prepare based on age, mobility, medications, children, and pets.
                 </p>
               </div>
-              <div className="mt-6 grid grid-cols-3 gap-4 border-t border-white/[0.08] pt-4">
-                <div>
-                  <div className="text-[11.5px] text-[#71717A]">Temperature</div>
-                  <div className="font-mono-data mt-1 text-[18px] font-medium text-[#FAFAFA]">
-                    {liveTemp.toFixed(1)}°C
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11.5px] text-[#71717A]">Wind speed</div>
-                  <div className="font-mono-data mt-1 text-[18px] font-medium text-[#FAFAFA]">
-                    {Math.round(liveWind)} km/h
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11.5px] text-[#71717A]">Daily rain</div>
-                  <div className="font-mono-data mt-1 text-[18px] font-medium text-[#FAFAFA]">
-                    {liveRain.toFixed(1)} mm
-                  </div>
-                </div>
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/[0.08] pt-4 font-mono-data text-[11.5px] text-[#A1A1AA]">
+                <span>Safety Gate: <strong className="text-[#2DD4BF]">gemini-decision-2</strong></span>
+                <span>Voice: <strong className="text-[#FAFAFA]">gemini-3.8-flash-tts</strong></span>
+                <span>Languages: <strong className="text-[#FAFAFA]">EN · HI · DE</strong></span>
               </div>
             </GlareCard>
 
@@ -381,7 +373,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* Coverage Section: Clean shadcn-style scannable cards */}
-        <section id="coverage" className="border-t border-white/[0.08] py-16 sm:py-20">
+        <section id="coverage" className="scroll-mt-24 border-t border-white/[0.08] py-16 sm:py-20">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">
@@ -426,7 +418,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* How It Works: Aceternity UI Tracing Beam */}
-        <section id="how-it-works" className="border-t border-white/[0.08] py-16 sm:py-20">
+        <section id="how-it-works" className="scroll-mt-24 border-t border-white/[0.08] py-16 sm:py-20">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <p className="font-mono-data text-[12px] uppercase tracking-[0.06em] text-[#71717A]">

@@ -648,7 +648,15 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
                   <GroundedBadge label="Grounded" latencyMs={plan.latencyMs} />
                 ) : (
                   <PendingVerificationBadge
-                    label={geminiConfigured ? 'Gemini syncing...' : 'Local deterministic plan'}
+                    label={
+                      loadingPlan
+                        ? 'Gemini syncing...'
+                        : geminiError
+                        ? 'Fallback local plan (retry ready)'
+                        : geminiConfigured
+                        ? 'Local plan ready'
+                        : 'Local deterministic plan'
+                    }
                   />
                 )}
                 {plan.safetyVerification && (

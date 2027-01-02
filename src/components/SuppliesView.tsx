@@ -177,7 +177,7 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
                       <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span
-                      className={`font-mono-data w-16 text-center text-[13px] font-medium ${
+                      className={`font-mono-data min-w-[82px] whitespace-nowrap text-center text-[13px] font-medium ${
                         ready ? 'text-emerald-400' : 'text-zinc-200'
                       }`}
                     >

@@ -52,7 +52,7 @@ export function MovingTabs<T extends string>({
 }) {
   return (
     <div
-      className={`inline-flex max-w-full items-center gap-1 rounded-xl border border-white/[0.08] bg-[#111113] p-1 ${className}`}
+      className={`inline-flex w-max min-w-fit items-center gap-1 rounded-xl border border-white/[0.08] bg-[#111113] p-1 ${className}`}
     >
       {items.map((item) => {
         const active = item.id === activeId;
@@ -61,7 +61,7 @@ export function MovingTabs<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onChange(item.id)}
-            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] sm:px-3.5 sm:py-2 sm:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] sm:px-3.5 sm:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               active
                 ? 'bg-zinc-100 text-zinc-950'
                 : 'text-zinc-400 hover:bg-zinc-900/80 hover:text-zinc-100'

@@ -27,8 +27,8 @@ Every live alert explanation runs server-side through the official `@google/gena
 - **Grounded Q&A & Hazard Photo Check (`gemini-3.5-flash-lite`)**
   - **Ask about this alert** answers strictly from the official wording and quotes the exact sentence, or explicitly refuses guesses.
   - **Hazard scene photo check** and **72-hour supply photo check** describe only clearly visible items with strict MIME/5 MB validation.
-- **Low-Latency Voice Readout (`gemini-3.8-flash-lite-tts`, fallback `gemini-3.8-flash-tts`, voice `Kore`)**
-  - Calm spoken narration in English, Hindi, and German with `speech_metadata` annotations, backed by a SHA-256 WAV disk cache (`server/.data/tts-cache/`) and a 4.5 s client timeout with instant device speech fallback.
+- **Low-Latency Native Voice Readout (`gemini-3.8-flash-tts`, fallback `gemini-3.8-flash-lite-tts`)**
+  - Uses native Extended Voice Library speakers per language (`en: Kore`, `de: de-de-advisor-3`, `hi: hi-in-advisor-1`) with `speech_metadata` annotations, on-demand generation (zero wasted mount prefetch), SHA-256 WAV disk caching, a 16 s client timeout, and a native-language-checked device speech fallback.
 
 ---
 

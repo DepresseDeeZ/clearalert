@@ -103,6 +103,9 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     if (lastShelterFetchKeyRef.current === key) return;
     lastShelterFetchKeyRef.current = key;
     setGpsLoadingShelters(true);
+    setSelectedShelterId(null);
+    setRouteInfo(null);
+    setRouteError(null);
     try {
       const resp = await fetch(apiUrl(`/api/shelters?lat=${lat}&lon=${lon}`));
       const data = await resp.json();
@@ -192,6 +195,8 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 18,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
     }).addTo(map);
 
     const boundsPoints: [number, number][] = [[originLat, originLon]];
@@ -334,6 +339,10 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
     }
   };
 
+  const usingDifferentGps = Boolean(
+    liveCoords && haversineKmLocal(liveCoords.lat, liveCoords.lon, city.lat, city.lon) > 5
+  );
+
   const originLabel =
     gpsStatus === 'live' && liveCoords
       ? `Start: Your live GPS (${liveCoords.lat.toFixed(4)}, ${liveCoords.lon.toFixed(4)})`
@@ -358,7 +367,10 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
             <strong className="text-[#FAFAFA]">{originLabel}</strong>
           </span>
           <span>
-            <strong className="text-[#FAFAFA]">Authority:</strong> {alert.issuingAuthority || alert.source}
+            <strong className="text-[#FAFAFA]">{usingDifferentGps ? 'Alert preset:' : 'Authority:'}</strong>{' '}
+            {usingDifferentGps
+              ? `${city.name} (${alert.issuingAuthority || alert.source})`
+              : alert.issuingAuthority || alert.source}
           </span>
         </div>
         <button

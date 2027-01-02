@@ -542,10 +542,10 @@ export function App() {
   useEffect(() => {
     setPlan(buildDemoPlan(activeAlert, profile, language));
     setCheckedSteps({});
-    if (geminiConfigured) {
+    if (geminiConfigured && !showLanding) {
       translateAlertWithGemini(true);
     }
-  }, [activeAlert.id, language, city.id, geminiConfigured]);
+  }, [activeAlert.id, language, city.id, geminiConfigured, showLanding]);
 
   const copy = UI_COPY[language];
 
@@ -682,7 +682,7 @@ export function App() {
                 <button
                   key={l.code}
                   onClick={() => setLanguage(l.code)}
-                  className={`rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[36px] min-w-[36px] rounded-md px-2.5 py-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
                     language === l.code
                       ? 'bg-[#FAFAFA] text-[#09090B]'
                       : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
@@ -696,7 +696,7 @@ export function App() {
             <button
               onClick={() => setTutorialOpen(true)}
               aria-label="Open quick tour"
-              className="inline-flex h-8.5 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer transition-colors"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer transition-colors"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Tour</span>
@@ -705,7 +705,7 @@ export function App() {
             <button
               data-tour="auth-btn"
               onClick={() => setAuthOpen(true)}
-              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
             >
               <User className="h-3.5 w-3.5 text-[#A1A1AA]" />
               <span className="hidden md:inline">{authUser ? authUser.displayName : 'Sign in'}</span>
@@ -714,7 +714,7 @@ export function App() {
             <button
               data-tour="profile-btn"
               onClick={() => setProfileOpen(true)}
-              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
             >
               <Settings2 className="h-3.5 w-3.5 text-[#A1A1AA]" />
               <span className="hidden sm:inline">{copy.editProfile}</span>
