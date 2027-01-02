@@ -114,7 +114,7 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div data-tour="supplies-panel" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-white">{copy.suppliesTitle}</h2>
           <p className="mt-1 font-mono-data text-[13px] text-zinc-400">

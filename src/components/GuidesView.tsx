@@ -108,7 +108,7 @@ export const GuidesView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div data-tour="guides-union" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-white">
             Crisis Playbook &amp; Multi-Hazard Union

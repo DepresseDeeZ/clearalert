@@ -274,19 +274,27 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       }
     }
     setTtsLoading(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4500);
     try {
       const resp = await fetch(apiUrl('/api/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: plan.spokenScript, language }),
+        signal: controller.signal,
       });
+      window.clearTimeout(timer);
       const data = await resp.json();
       setTtsLoading(false);
       if (resp.ok && data.mode === 'live-tts' && data.audioBase64) {
         const src = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
         ttsCacheRef.current.set(cacheKey, src);
         setTtsCached(true);
-        setTtsSourceLabel(`${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`);
+        setTtsSourceLabel(
+          data.cached
+            ? `${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'} (cached)`
+            : `${data.model || 'gemini-3.8-flash-lite-tts'} · ${data.voice || 'Kore'}`
+        );
         onRecordEvidence?.({
           capability: 'tts',
           trigger: 'Listen button',
@@ -303,8 +311,8 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         await audio.play();
         return;
       }
-      setTtsError(data.reason || 'Gemini voice unavailable; using browser speech fallback.');
-      setTtsSourceLabel('Browser speech fallback');
+      setTtsError('Switched to instant device voice because Gemini audio was unavailable.');
+      setTtsSourceLabel('Instant device voice');
       onRecordEvidence?.({
         capability: 'tts',
         trigger: 'Listen button',
@@ -315,9 +323,10 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
         requestId: data.requestId,
       });
     } catch {
+      window.clearTimeout(timer);
       setTtsLoading(false);
-      setTtsError('Could not reach voice server; using browser speech fallback.');
-      setTtsSourceLabel('Browser speech fallback');
+      setTtsError('Gemini audio took longer than 4.5s. Using instant device voice.');
+      setTtsSourceLabel('Instant device voice');
     }
     if ('speechSynthesis' in window) {
       const utterance = new SpeechSynthesisUtterance(plan.spokenScript);
@@ -509,7 +518,10 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       )}
 
       {/* Judge Demo Mode Bar: Live Official Feed vs Test Simulation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-2.5">
+      <div
+        data-tour="feed-live"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] p-2.5"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#09090B] p-0.5">
             <button
@@ -680,6 +692,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <button
                   type="button"
+                  data-tour="listen-btn"
                   onClick={handleToggleSpeech}
                   disabled={ttsLoading}
                   aria-label={speaking ? copy.stopBtn : copy.speakBtn}
@@ -744,7 +757,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       </motion.div>
 
       {/* Side-by-Side Comparison: Personalized Plan (left) + Verbatim Official Text & Verified Numbers (right) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div data-tour="plan-steps" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <GlareCard className="p-6 lg:col-span-7">
           <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/[0.08]">
             <div>
@@ -908,10 +921,11 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             </div>
           </GlareCard>
 
-          <GlareCard className="p-6">
-            <h3 className="mb-3 text-[14.5px] font-semibold text-[#FAFAFA]">
-              {copy.emergencyNumbers}
-            </h3>
+          <div data-tour="emergency-dial">
+            <GlareCard className="p-6">
+              <h3 className="mb-3 text-[14.5px] font-semibold text-[#FAFAFA]">
+                {copy.emergencyNumbers}
+              </h3>
             <div className="space-y-2.5">
               {city.emergencyNumbers.map((num, idx) => (
                 <a
@@ -941,7 +955,8 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
             <p className="mt-3 text-[11.5px] text-[#71717A]">
               ClearAlert never replaces official emergency channels. Call local services first in immediate danger.
             </p>
-          </GlareCard>
+            </GlareCard>
+          </div>
         </div>
       </div>
 
@@ -982,7 +997,7 @@ export const AlertCommandView: React.FC<AlertCommandViewProps> = ({
       ) : null}
 
       {/* Deep Hackathon Feature Row: Grounded Q&A + Multimodal Scene Photo Analysis */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div data-tour="ask-alert" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Conversational "Ask About This Alert" */}
         <GlareCard className="p-6 lg:col-span-7 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

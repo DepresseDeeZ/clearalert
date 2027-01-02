@@ -46,6 +46,7 @@ import { AuthDialog, AuthUser } from './components/AuthDialog';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { LandingPage } from './components/LandingPage';
 import { MovingTabs } from './components/ui/AceternityPrimitives';
+import { supabase } from './lib/supabase';
 
 type TabId = 'alert' | 'map' | 'supplies' | 'monitor' | 'guides' | 'family';
 
@@ -234,6 +235,28 @@ export function App() {
       setFamilySyncing(false);
     }
   }, []);
+
+  // Listen to Supabase Google OAuth sessions when configured
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        const u = session.user;
+        const displayName =
+          String(u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0] || 'User');
+        setAuthUser({
+          id: u.id,
+          email: u.email || '',
+          displayName,
+          familyCode,
+        });
+        setAccountSyncStatus('Signed in with Google');
+      }
+    });
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [familyCode]);
 
   // Show first-time tutorial once when entering Command Center
   useEffect(() => {
@@ -609,12 +632,12 @@ export function App() {
               alt="ClearAlert"
               className="h-8 w-8 rounded-lg object-cover shrink-0 ring-1 ring-white/10"
             />
-            <div className="min-w-0">
+            <div className="min-w-0 hidden sm:block">
               <div className="flex items-center gap-2.5">
                 <span className="font-semibold text-[15px] tracking-[-0.02em] text-[#FAFAFA]">
                   ClearAlert
                 </span>
-                <span className="hidden sm:inline font-mono-data text-[11.5px] text-[#71717A]">
+                <span className="font-mono-data text-[11.5px] text-[#71717A]">
                   {city.name}, {city.countryCode}
                 </span>
                 <span
@@ -634,8 +657,9 @@ export function App() {
             </div>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
+              data-tour="lang-switch"
               className="inline-flex rounded-lg border border-white/[0.08] bg-[#111113] p-0.5"
               role="group"
               aria-label="Language"
@@ -658,13 +682,14 @@ export function App() {
             <button
               onClick={() => setTutorialOpen(true)}
               aria-label="Open quick tour"
-              className="hidden sm:inline-flex h-8.5 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer transition-colors"
+              className="inline-flex h-8.5 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#A1A1AA] hover:border-white/[0.18] hover:text-[#FAFAFA] cursor-pointer transition-colors"
             >
               <HelpCircle className="h-3.5 w-3.5" />
-              Tour
+              <span className="hidden sm:inline">Tour</span>
             </button>
 
             <button
+              data-tour="auth-btn"
               onClick={() => setAuthOpen(true)}
               className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-2.5 text-[12px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
             >
@@ -673,6 +698,7 @@ export function App() {
             </button>
 
             <button
+              data-tour="profile-btn"
               onClick={() => setProfileOpen(true)}
               className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 text-[12.5px] font-medium text-[#FAFAFA] hover:border-white/[0.18] cursor-pointer transition-colors"
             >
@@ -770,9 +796,13 @@ export function App() {
         {activeTab === 'monitor' && (
           <MonitorView
             city={city}
+            language={language}
             telemetry={telemetry}
             loading={loadingTelemetry}
             onRefresh={fetchTelemetry}
+            onSelectCityId={(id) =>
+              setProfile((p) => ({ ...p, cityId: id as HouseholdProfile['cityId'] }))
+            }
           />
         )}
 
@@ -836,7 +866,12 @@ export function App() {
         }}
       />
 
-      <OnboardingTutorial open={tutorialOpen} onClose={handleCloseTutorial} />
+      <OnboardingTutorial
+        open={tutorialOpen}
+        onClose={handleCloseTutorial}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+      />
     </div>
   );
 }

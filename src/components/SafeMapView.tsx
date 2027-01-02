@@ -107,7 +107,10 @@ export const SafeMapView: React.FC<SafeMapViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Geometry precision & source attribution bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3 text-[12.5px]">
+      <div
+        data-tour="map-panel"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3 text-[12.5px]"
+      >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#A1A1AA]">
           <span>
             <strong className="text-[#FAFAFA]">Authority:</strong> {alert.issuingAuthority || alert.source}

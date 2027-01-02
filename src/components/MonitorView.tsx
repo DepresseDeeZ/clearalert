@@ -5,11 +5,13 @@ import {
   Droplets,
   ExternalLink,
   HelpCircle,
+  MapPin,
   Newspaper,
   RefreshCw,
   Wind,
 } from 'lucide-react';
-import { CityPreset } from '../lib/types';
+import { CityPreset, Language } from '../lib/types';
+import { CITY_PRESETS } from '../data/presets';
 import { apiUrl } from '../lib/apiBase';
 import { SpotlightCard } from './ui/AceternityPrimitives';
 import { AnimatedWeatherIcon } from './ui/AnimatedWeatherIcon';
@@ -17,9 +19,11 @@ import { ExposureGauge } from './ui/ExposureGauge';
 
 interface MonitorViewProps {
   city: CityPreset;
+  language?: Language;
   telemetry: any;
   loading: boolean;
   onRefresh: () => void;
+  onSelectCityId?: (cityId: string) => void;
 }
 
 interface NewsArticle {
@@ -53,21 +57,61 @@ function WeatherGlyph({ code, className = 'h-4 w-4' }: { code: number; className
 
 export const MonitorView: React.FC<MonitorViewProps> = ({
   city,
+  language = 'en',
   telemetry,
   loading,
   onRefresh,
+  onSelectCityId,
 }) => {
   const [news, setNews] = useState<NewsArticle[]>([]);
+  const [newsEdition, setNewsEdition] = useState<string>(city.countryCode);
   const [newsLoading, setNewsLoading] = useState(false);
   const [showMetricGuide, setShowMetricGuide] = useState(false);
+  const [gpsMessage, setGpsMessage] = useState<string | null>(null);
+
+  const handleUseLiveLocation = () => {
+    setGpsMessage(null);
+    if (!navigator.geolocation) {
+      setGpsMessage('Live location is not supported in this browser.');
+      return;
+    }
+    setGpsMessage('Checking live location permission...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        let best = CITY_PRESETS[0];
+        let bestDist = Infinity;
+        for (const c of CITY_PRESETS) {
+          const d = Math.hypot(c.lat - latitude, c.lon - longitude);
+          if (d < bestDist) {
+            bestDist = d;
+            best = c;
+          }
+        }
+        onSelectCityId?.(best.id);
+        setGpsMessage(`Matched closest preset: ${best.name}, ${best.countryCode} (live coordinates ${latitude.toFixed(2)}, ${longitude.toFixed(2)}).`);
+      },
+      () => {
+        setGpsMessage('Location permission denied. Pick your city in Edit profile.');
+      },
+      { timeout: 8000 }
+    );
+  };
 
   useEffect(() => {
     let active = true;
     setNewsLoading(true);
-    fetch(apiUrl(`/api/news?city=${encodeURIComponent(city.name)}`))
+    fetch(
+      apiUrl(
+        `/api/news?city=${encodeURIComponent(city.name)}&country=${encodeURIComponent(city.countryCode)}&lang=${encodeURIComponent(language)}`
+      )
+    )
       .then((r) => (r.ok ? r.json() : { articles: [] }))
       .then((d) => {
-        if (active && Array.isArray(d.articles)) setNews(d.articles);
+        if (active && Array.isArray(d.articles)) {
+          setNews(d.articles);
+          if (d.countryCode) setNewsEdition(String(d.countryCode));
+        }
       })
       .catch(() => {
         if (active) setNews([]);
@@ -78,7 +122,7 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
     return () => {
       active = false;
     };
-  }, [city.name]);
+  }, [city.name, city.countryCode, language]);
 
   const weather = telemetry?.weather || null;
   const hydrology = telemetry?.hydrology || null;
@@ -108,26 +152,39 @@ export const MonitorView: React.FC<MonitorViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div data-tour="monitor-panel" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-white">
             Weather, Forecast &amp; News: {city.name}
           </h2>
           <p className="mt-1 text-[13.5px] text-zinc-400">
-            Live readings from Open-Meteo, GloFAS, USGS, and Google News RSS.
+            Live readings from Open-Meteo, GloFAS, USGS, and Google News RSS ({newsEdition} edition).
             {telemetry?.fetchedAt
               ? ` Updated ${new Date(telemetry.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
               : ''}
           </p>
+          {gpsMessage && (
+            <p className="mt-1 font-mono-data text-[11.5px] text-[#2DD4BF]">{gpsMessage}</p>
+          )}
         </div>
-        <button
-          onClick={onRefresh}
-          disabled={loading}
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.10] bg-[#111113] px-3.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-white/[0.20] hover:text-white cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleUseLiveLocation}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.10] bg-[#111113] px-3.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-white/[0.20] hover:text-white cursor-pointer"
+          >
+            <MapPin className="h-3.5 w-3.5 text-[#2DD4BF]" />
+            Use live location
+          </button>
+          <button
+            onClick={onRefresh}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.10] bg-[#111113] px-3.5 text-[13px] font-medium text-zinc-200 transition-colors hover:border-white/[0.20] hover:text-white cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Live Weather Hero + Exposure Gauge Widgets */}

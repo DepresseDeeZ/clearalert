@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, LogOut, Shield, X } from 'lucide-react';
 import { apiUrl } from '../lib/apiBase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export interface AuthUser {
   id: string;
@@ -34,7 +35,28 @@ export const AuthDialog: React.FC<AuthDialogProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    if (!isSupabaseConfigured || !supabase) {
+      setError('Google Sign-In needs VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY connected to a Supabase project. You can use email sign-in below right now.');
+      return;
+    }
+    setGoogleLoading(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
+      });
+      if (oauthError) setError(oauthError.message);
+    } catch {
+      setError('Could not start Google Sign-In right now.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -146,6 +168,24 @@ export const AuthDialog: React.FC<AuthDialogProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={googleLoading}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#161618] px-4 text-[13px] font-medium text-[#FAFAFA] hover:border-white/[0.26] hover:bg-[#1C1C1F] cursor-pointer disabled:opacity-50"
+            >
+              <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#09090B]">
+                G
+              </span>
+              {googleLoading ? 'Opening Google...' : 'Continue with Google'}
+            </button>
+
+            <div className="flex items-center gap-3 text-[11px] text-[#71717A]">
+              <div className="h-px flex-1 bg-white/[0.08]" />
+              <span>or with email</span>
+              <div className="h-px flex-1 bg-white/[0.08]" />
+            </div>
+
             <div className="grid grid-cols-2 rounded-xl border border-white/[0.08] bg-[#09090B] p-1">
               <button
                 type="button"

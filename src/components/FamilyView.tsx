@@ -97,7 +97,8 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
       </div>
 
       {/* Shared Family Room Sync Bar */}
-      <SpotlightCard className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div data-tour="family-room">
+        <SpotlightCard className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2.5 text-[13px]">
           <Users className="h-4 w-4 text-[#2DD4BF]" />
           <span className="font-medium text-[#FAFAFA]">Room sync:</span>
@@ -127,7 +128,8 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
             Join code
           </button>
         </form>
-      </SpotlightCard>
+        </SpotlightCard>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <SpotlightCard className="p-5 lg:col-span-8">
@@ -194,8 +196,9 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
           </div>
         </SpotlightCard>
 
-        <SpotlightCard className="p-5 lg:col-span-4">
-          <h3 className="text-[14.5px] font-semibold text-white">Add household member</h3>
+        <div data-tour="family-add" className="lg:col-span-4">
+          <SpotlightCard className="p-5">
+            <h3 className="text-[14.5px] font-semibold text-white">Add household member</h3>
           <form onSubmit={handleAdd} className="mt-4 space-y-3">
             <input
               type="text"
@@ -239,7 +242,8 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
               Add member
             </button>
           </form>
-        </SpotlightCard>
+          </SpotlightCard>
+        </div>
       </div>
     </div>
   );
